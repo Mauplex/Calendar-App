@@ -36,3 +36,5 @@
   #print-root .print-month { width: auto; height: 7.7in; }
   #print-root.multipage .print-month { height: auto; }
 }
+
+#print-root .phol { font-size: 0.8em; font-style: italic; color: #333; line-height: 1.15; }

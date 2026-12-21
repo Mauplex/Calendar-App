@@ -43,3 +43,18 @@ test('clicks route to the right callbacks; total omitted when 0; done counted', 
   root.querySelector('[data-day="2026-12-22"]').click()
   expect(calls).toEqual([['done', t.id], ['edit', t.id], ['day', '2026-12-22']])
 })
+
+test('holiday cells get name, color and art; days outside the month are marked', () => {
+  const s = createStore()
+  const root = document.createElement('div')
+  renderMonthPc(root, { store:s, year:2026, month0:11, today:'2026-12-20', onOpenDay(){}, onEditTodo(){}, onMoveTodo(){} })
+  const xmas = root.querySelector('[data-day="2026-12-25"]')
+  expect(xmas.classList.contains('holiday')).toBe(true)
+  expect(xmas.style.getPropertyValue('--hc')).toBe('#3ccf7a')
+  expect(xmas.querySelector('.hol').textContent).toBe('Christmas Day')
+  expect(xmas.querySelector('.art svg')).not.toBeNull()
+  expect(root.querySelector('[data-day="2026-12-24"]').classList.contains('holiday')).toBe(false)
+  expect(root.querySelector('[data-day="2027-01-01"]').classList.contains('out')).toBe(true)
+  expect(root.querySelector('[data-day="2027-01-01"] .hol').textContent).toBe("New Year's Day")
+  expect(root.querySelector('[data-day="2026-12-01"]').classList.contains('out')).toBe(false)
+})

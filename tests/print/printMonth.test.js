@@ -43,3 +43,10 @@ test('printMonth cleans up if print throws', () => {
   printMonth(crowded(), 2026, 11, '2026-12-01')
   expect(document.getElementById('print-root')).toBeNull()
 })
+
+test('holiday names print in their cells, without art', () => {
+  const el = buildPrintMonth(createStore(), 2026, 11, '2026-12-01')
+  expect(el.querySelector('[data-day="2026-12-25"] .phol').textContent).toBe('Christmas Day')
+  expect(el.querySelector('svg')).toBeNull()
+  expect(el.querySelectorAll('.phol')).toHaveLength(1)
+})

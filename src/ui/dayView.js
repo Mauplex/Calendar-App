@@ -3,6 +3,8 @@ import { occurrencesOn } from '../model/recurrence.js'
 import { effectiveStart } from '../model/store.js'
 import { formatRange, formatTime, todayKey } from '../lib/dates.js'
 import { chipHtml, escapeHtml } from './chip.js'
+import { holidayOn } from '../lib/holidays.js'
+import { holidayArt } from './holidayArt.js'
 import { attachDrag, inRect, lift } from './drag.js'
 import { HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, overlaps, daySummary } from './timeline.js'
 
@@ -73,8 +75,11 @@ export function renderDayView(root, {
   const timeline =
     `<div class="tlwrap"><div class="tl" style="height:${TIMELINE_PX}px">${hourLines()}${evHtml}${tdHtml}${nowHtml}</div></div>`
 
+  const holiday = holidayOn(dayKey)
+  const holidayHtml = holiday
+    ? `<div class="dv-hol" style="--hc:${holidayArt(holiday).color}">${escapeHtml(holiday)}</div>` : ''
   root.innerHTML =
-    `<div class="dv ${phone ? 'phone' : 'pc'}">${phone ? panel : ''}` +
+    `<div class="dv ${phone ? 'phone' : 'pc'}">${holidayHtml}${phone ? panel : ''}` +
     `<div class="dvb">${timeline}${phone ? '' : panel}</div></div>`
 
   const dv = root.querySelector('.dv')

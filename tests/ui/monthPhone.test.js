@@ -93,3 +93,16 @@ test('horizontal swipe over 60px changes month; short or vertical does not', () 
   swipe(grid, -90, 120)
   expect(calls).toEqual([['swipe', 1], ['swipe', -1]])
 })
+
+test('holiday dates are marked in the grid and named in the selected-day header', () => {
+  const { root } = setup({ selectedDay: '2026-12-25' })
+  const cell = root.querySelector('[data-day="2026-12-25"]')
+  expect(cell.classList.contains('holiday')).toBe(true)
+  expect(cell.style.getPropertyValue('--hc')).toBe('#3ccf7a')
+  expect(root.querySelector('[data-day="2026-12-24"]').classList.contains('holiday')).toBe(false)
+  expect(root.querySelector('.sel-hol').textContent).toBe('Christmas Day')
+})
+test('no holiday line on an ordinary day', () => {
+  const { root } = setup()
+  expect(root.querySelector('.sel-hol')).toBeNull()
+})

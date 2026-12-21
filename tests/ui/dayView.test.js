@@ -286,3 +286,12 @@ test('resize never runs past 24:00', () => {
   expect(spy).not.toHaveBeenCalled() // already 1h to midnight: clamped to the same value
   expect(s.getDoc().todos[t.id].hours).toBe(1)
 })
+
+test('day view names the holiday, and nothing on ordinary days', () => {
+  const s = createStore()
+  const root = document.createElement('div')
+  renderDayView(root, { store: s, dayKey: '2026-11-26', today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.dv-hol').textContent).toBe('Thanksgiving Day')
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'phone' })
+  expect(root.querySelector('.dv-hol')).toBeNull()
+})

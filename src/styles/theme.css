@@ -179,3 +179,19 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 .app:not(.phone) .chip { background: var(--chip); border-color: var(--chip-edge); }
 .tray .chip { background: var(--chip); }
 .blk.td { border-color: var(--chip-edge); }
+
+/* U.S. federal holidays: name in the holiday color, faint art in the corner, tinted card */
+.day.holiday { position: relative; }
+.day.holiday > :not(.art) { position: relative; }
+.day .art { position: absolute; right: 0; bottom: 0; width: 88px; height: 88px; opacity: 0.2;
+  pointer-events: none; color: var(--hc); }
+.day .art svg { width: 100%; height: 100%; display: block; }
+.day.past .art { opacity: 0.45; }
+.hol { flex: none; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--hc); letter-spacing: 0.01em; }
+.app:not(.phone) .day.holiday:not(:hover) { border-color: color-mix(in srgb, var(--hc) 45%, var(--card-edge));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 9%, var(--card)), var(--card)); }
+.app:not(.phone) .day.holiday.out:not(:hover) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 9%, var(--out-card)), var(--out-card)); }
+.dv-hol { flex: none; padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--hc);
+  border-bottom: 1px solid var(--frame-line); }
+.app:not(.phone) .dv-hol { padding: 8px 20px; }

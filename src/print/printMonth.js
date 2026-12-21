@@ -2,6 +2,7 @@ import { monthGrid, formatRange } from '../lib/dates.js'
 import { occurrencesOn } from '../model/recurrence.js'
 import { chipHtml, escapeHtml } from '../ui/chip.js'
 import { allocateRows, shrinkStep } from './fit.js'
+import { holidayOn } from '../lib/holidays.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTH_TITLES = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
@@ -21,8 +22,10 @@ function cellHtml(key, store, today, inMonth) {
     .map((o) => `<div class="evl">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`)
     .join('')
   const chips = store.todosFor(key, today).map((t) => chipHtml(t, key, today)).join('')
+  const holiday = holidayOn(key)
   return (
     `<div class="pday" data-day="${key}"><div class="dh"><span class="num">${dayLabel(key)}</span></div>` +
+    (holiday ? `<div class="phol">${escapeHtml(holiday)}</div>` : '') +
     `${events}${chips}</div>`
   )
 }

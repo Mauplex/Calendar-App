@@ -3,6 +3,8 @@ import { monthGrid, parseKey, formatRange } from '../lib/dates.js'
 import { urgency } from '../model/urgency.js'
 import { occurrencesOn } from '../model/recurrence.js'
 import { chipHtml, escapeHtml } from './chip.js'
+import { holidayOn } from '../lib/holidays.js'
+import { holidayArt } from './holidayArt.js'
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -14,15 +16,18 @@ function cellHtml(key, store, today, selectedDay, month0) {
   const open = store.todosFor(key, today).filter((t) => !t.done)
   const dots = open.slice(0, MAX_DOTS)
     .map((t) => `<span class="dot" style="--c:${urgency(t.due, today, false).color}"></span>`).join('')
+  const art = holidayArt(holidayOn(key))
   const more = open.length > MAX_DOTS ? `<span class="more">+${open.length - MAX_DOTS}</span>` : ''
   const cls = [
     'pcell',
     key === today ? 'today' : '',
     key === selectedDay ? 'selected' : '',
     Number(key.slice(5, 7)) - 1 !== month0 ? 'other' : '',
+    art ? 'holiday' : '',
   ].filter(Boolean).join(' ')
   return (
-    `<div class="${cls}" data-day="${key}" role="button">` +
+    `<div class="${cls}" data-day="${key}" role="button"` +
+    `${art ? ` style="--hc:${art.color}" title="${escapeHtml(holidayOn(key))}"` : ''}>` +
     `<span class="num">${Number(key.slice(8))}</span>` +
     `<span class="dots">${dots}${more}</span></div>`
   )
@@ -32,12 +37,14 @@ function selectedHtml(store, day, today) {
   const d = parseKey(day)
   const todos = store.todosFor(day, today)
   const total = todos.reduce((sum, t) => sum + t.hours, 0)
+  const holiday = holidayOn(day)
   const events = occurrencesOn(store.getDoc(), day)
     .map((o) => `<div class="evl">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`).join('')
   return (
     `<div class="sel-head"><h2>${DAY_NAMES[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}</h2>` +
     `${total > 0 ? `<span class="tot">${formatDuration(total)}</span>` : ''}` +
     `<button class="btn" data-act="open-day">Open day</button></div>` +
+    (holiday ? `<div class="sel-hol" style="--hc:${holidayArt(holiday).color}">${escapeHtml(holiday)}</div>` : '') +
     `${events}` +
     (todos.length
       ? todos.map((t) => chipHtml(t, day, today)).join('')

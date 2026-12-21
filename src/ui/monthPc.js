@@ -3,6 +3,8 @@ import { monthGrid, formatRange } from '../lib/dates.js'
 import { occurrencesOn } from '../model/recurrence.js'
 import { chipHtml, escapeHtml } from './chip.js'
 import { attachDrag, inRect, lift } from './drag.js'
+import { holidayOn } from '../lib/holidays.js'
+import { holidayArt } from './holidayArt.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -12,18 +14,23 @@ function dayLabel(key) {
   return d === 1 ? `${MON[Number(key.slice(5, 7)) - 1]} 1` : String(d)
 }
 
-function cellHtml(key, store, today) {
+function cellHtml(key, store, today, month0) {
   const todos = store.todosFor(key, today)
   const total = todos.reduce((sum, t) => sum + t.hours, 0)
-  const cls = key === today ? ' today' : key < today ? ' past' : ''
+  const holiday = holidayOn(key)
+  const art = holidayArt(holiday)
+  const cls = (key === today ? ' today' : key < today ? ' past' : '') +
+    (Number(key.slice(5, 7)) - 1 !== month0 ? ' out' : '') + (art ? ' holiday' : '')
   const events = occurrencesOn(store.getDoc(), key)
     .map((o) => `<div class="evl">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`)
     .join('')
   const chips = todos.map((t) => chipHtml(t, key, today)).join('')
   return (
-    `<div class="day${cls}" data-day="${key}">` +
+    `<div class="day${cls}" data-day="${key}"${art ? ` style="--hc:${art.color}"` : ''}>` +
+    (art ? `<div class="art" aria-hidden="true">${art.svg}</div>` : '') +
     `<div class="dh"><span class="num">${dayLabel(key)}</span>` +
     `${total > 0 ? `<span class="tot">${formatDuration(total)}</span>` : ''}</div>` +
+    (holiday ? `<div class="hol">${escapeHtml(holiday)}</div>` : '') +
     `${events}${chips}</div>`
   )
 }
@@ -36,7 +43,7 @@ export function renderMonthPc(
   root.innerHTML =
     `<div class="month-pc" style="--weeks:${keys.length / 7}">` +
     `<div class="dows">${DOW.map((d) => `<div class="dow">${d}</div>`).join('')}</div>` +
-    `<div class="grid">${keys.map((k) => cellHtml(k, store, today)).join('')}</div></div>`
+    `<div class="grid">${keys.map((k) => cellHtml(k, store, today, month0)).join('')}</div></div>`
 
   // Drag a chip onto another day (immediately after 4 px of movement).
   attachDrag(root.querySelector('.month-pc'), {

@@ -77,3 +77,12 @@
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .sel .chip { background: var(--chip); border: 1px solid var(--chip-edge); }
 }
+
+/* Holidays on phone: a small colored underline under the date number; name under the list header. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .pcell.holiday .num { position: relative; }
+  .pcell.holiday .num::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 14px; height: 2px;
+    margin-left: -7px; border-radius: 1px; background: var(--hc); }
+  .pcell.today.holiday .num::after { bottom: -3px; }
+  .sel-hol { margin-top: -4px; font-size: 13px; font-weight: 600; color: var(--hc); }
+}
