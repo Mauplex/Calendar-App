@@ -48,5 +48,6 @@ test('holiday names print in their cells, without art', () => {
   const el = buildPrintMonth(createStore(), 2026, 11, '2026-12-01')
   expect(el.querySelector('[data-day="2026-12-25"] .phol').textContent).toBe('Christmas Day')
   expect(el.querySelector('svg')).toBeNull()
-  expect(el.querySelectorAll('.phol')).toHaveLength(1)
+  expect(el.querySelector('[data-day="2026-12-31"] .phol').textContent).toBe("New Year's Eve")
+  expect(el.querySelectorAll('.phol')).toHaveLength(2)
 })

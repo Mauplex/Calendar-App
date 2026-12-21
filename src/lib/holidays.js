@@ -1,9 +1,14 @@
 // U.S. federal holidays as { "YYYY-MM-DD": name }. Fixed-date holidays that fall on a
 // weekend are also observed on the nearest weekday: Saturday -> Friday before,
 // Sunday -> Monday after (marked "<name> (observed)").
+// New Year's Eve (Dec 31) is included too; it is not federal and has no observed day.
+// When Dec 31 is also the observed New Year's Day, both names are joined with " · "
+// (New Year's Eve first).
 import { toKey, addDays, weekday } from './dates.js'
 
 const OBSERVED = ' (observed)'
+const JOIN = ' · '
+const NYE = "New Year's Eve"
 const cache = new Map()
 
 const key = (y, m1, d) => toKey(new Date(y, m1 - 1, d))
@@ -45,7 +50,8 @@ export function holidaysFor(year) {
   // Next year's New Year's Day on a Saturday is observed on Dec 31 of this year.
   const nextNy = key(year + 1, 1, 1)
   const nyObs = observedDay(nextNy)
-  if (nyObs?.startsWith(`${year}-`)) out[nyObs] = "New Year's Day" + OBSERVED
+  const nye = key(year, 12, 31)
+  out[nye] = nyObs === nye ? NYE + JOIN + "New Year's Day" + OBSERVED : NYE
 
   out[nthWeekday(year, 1, 1, 3)] = 'Martin Luther King Jr. Day'
   out[nthWeekday(year, 2, 1, 3)] = "Washington's Birthday"
@@ -63,6 +69,8 @@ export function holidayOn(dateKey) {
   return holidaysFor(Number(dateKey.slice(0, 4)))[dateKey] ?? null
 }
 
+// The name used for color and art: the first of joined names, without " (observed)".
 export function baseHolidayName(name) {
-  return name.endsWith(OBSERVED) ? name.slice(0, -OBSERVED.length) : name
+  const first = name.split(JOIN)[0]
+  return first.endsWith(OBSERVED) ? first.slice(0, -OBSERVED.length) : first
 }

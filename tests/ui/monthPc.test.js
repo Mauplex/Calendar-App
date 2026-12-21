@@ -58,3 +58,12 @@ test('holiday cells get name, color and art; days outside the month are marked',
   expect(root.querySelector('[data-day="2027-01-01"] .hol').textContent).toBe("New Year's Day")
   expect(root.querySelector('[data-day="2026-12-01"]').classList.contains('out')).toBe(false)
 })
+
+test("Dec 31 shows New Year's Eve with its own art; joined names use the Eve's color", () => {
+  const root = document.createElement('div')
+  renderMonthPc(root, { store:createStore(), year:2027, month0:11, today:'2027-12-01', onOpenDay(){}, onEditTodo(){}, onMoveTodo(){} })
+  const cell = root.querySelector('[data-day="2027-12-31"]')
+  expect(cell.querySelector('.hol').textContent).toBe("New Year's Eve · New Year's Day (observed)")
+  expect(cell.style.getPropertyValue('--hc')).toBe('#e2b714')
+  expect(cell.querySelector('.art svg')).not.toBeNull()
+})

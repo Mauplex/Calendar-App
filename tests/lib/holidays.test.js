@@ -14,6 +14,7 @@ test('2026 full list', () => {
     '2026-11-11': 'Veterans Day',
     '2026-11-26': 'Thanksgiving Day',
     '2026-12-25': 'Christmas Day',
+    '2026-12-31': "New Year's Eve",
   })
 })
 
@@ -33,7 +34,7 @@ test('2027 full list, including New Year 2028 observed on Dec 31', () => {
     '2027-11-25': 'Thanksgiving Day',
     '2027-12-24': 'Christmas Day (observed)',
     '2027-12-25': 'Christmas Day',
-    '2027-12-31': "New Year's Day (observed)",
+    '2027-12-31': "New Year's Eve · New Year's Day (observed)",
   })
 })
 
@@ -45,7 +46,8 @@ test('2028 list does not include its own Jan 1 observance on the prior year', ()
 
 test('holidayOn looks up any date', () => {
   expect(holidayOn('2026-11-26')).toBe('Thanksgiving Day')
-  expect(holidayOn('2027-12-31')).toBe("New Year's Day (observed)")
+  expect(holidayOn('2026-12-31')).toBe("New Year's Eve")
+  expect(holidayOn('2027-12-31')).toBe("New Year's Eve · New Year's Day (observed)")
   expect(holidayOn('2026-12-24')).toBeNull()
   expect(holidaysFor(2026)).toBe(holidaysFor(2026))
 })
@@ -53,4 +55,12 @@ test('holidayOn looks up any date', () => {
 test('baseHolidayName strips (observed)', () => {
   expect(baseHolidayName('Christmas Day (observed)')).toBe('Christmas Day')
   expect(baseHolidayName('Labor Day')).toBe('Labor Day')
+  expect(baseHolidayName("New Year's Eve · New Year's Day (observed)")).toBe("New Year's Eve")
+})
+
+test("New Year's Eve has no observed day, even on a weekend", () => {
+  // 2028-12-31 is a Sunday.
+  expect(holidayOn('2028-12-31')).toBe("New Year's Eve")
+  expect(holidayOn('2029-01-01')).toBe("New Year's Day")
+  expect(holidayOn('2028-12-29')).toBeNull()
 })

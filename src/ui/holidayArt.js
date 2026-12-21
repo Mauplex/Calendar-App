@@ -13,6 +13,7 @@ export const HOLIDAY_ART = {
  "Columbus Day":["#5bc0be",S('<path d="M50 20v46M50 22l20 30H50M50 30L32 52h18"/><path d="M22 70h56l-8 10H30z"/>')],
  "Veterans Day":["#8fb3ff",S('<path d="M50 18l8 16 18 3-13 12 3 18-16-9-16 9 3-18-13-12 18-3z"/><path d="M38 70l-6 14M62 70l6 14"/>')],
  "Thanksgiving Day":["#f08c2e",S('<path d="M50 80V54"/><path d="M50 54c-20-4-30-22-24-34c10 4 22 16 24 34zM50 54c20-4 30-22 24-34c-10 4-22 16-24 34z"/><path d="M50 54c-4-14 0-26 0-34c0 8 4 20 0 34z"/>')],
+ "New Year's Eve":["#e2b714",S('<path d="M36 22h28l-3 22c-1 8-6 12-11 12s-10-4-11-12z"/><path d="M38 34h24"/><path d="M50 56v20M38 80h24"/><path d="M22 20v8M18 24h8M76 14v8M72 18h8M78 40v6M75 43h6"/>')],
  "Christmas Day":["#3ccf7a",S('<path d="M50 16l-20 30h10L26 66h48L60 46h10z"/><path d="M50 66v14"/>')],
 }
 
