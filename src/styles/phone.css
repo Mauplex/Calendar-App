@@ -22,13 +22,13 @@
   /* Month: dots grid */
   .month-phone { padding-bottom: 12px; }
   .pdows, .pgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .pdows { padding: 4px 4px 0; text-align: center; font-size: 12px; color: #7d8790; }
+  .pdows { padding: 4px 4px 0; text-align: center; font-size: 12px; color: var(--dow-ink); }
   .pgrid { padding: 0 4px; grid-template-rows: repeat(var(--weeks), 52px); touch-action: pan-y;
     user-select: none; -webkit-user-select: none; }
   .pcell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
     padding-top: 4px; min-height: 44px; cursor: pointer; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
   .pcell .num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; }
-  .pcell.other .num { color: #5d666e; }
+  .pcell.other .num { color: var(--phone-other-ink); }
   .pcell.today .num { background: var(--ink); color: var(--bg); font-weight: 600; }
   .pcell.selected { outline: 1.5px solid var(--mute); outline-offset: -2px; }
   .pcell .dots { display: flex; align-items: center; justify-content: center; gap: 2px; height: 8px; }
@@ -53,9 +53,8 @@
   /* Done checkbox: a 44x44 hit area with a 22px box drawn inside it. Negative margins keep the chip compact. */
   .sel .chip .chk, .dv.phone .chip .chk { -webkit-appearance: none; appearance: none; width: 44px; height: 44px;
     margin: -11px -8px -11px -11px; border: 0; background: none center / 22px 22px no-repeat; cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='none' stroke='%239aa4ad' stroke-width='2'/%3E%3C/svg%3E"); }
-  .sel .chip .chk:checked, .dv.phone .chip .chk:checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%239aa4ad'/%3E%3Cpath d='M6 11.5l3.5 3.5L16 8' fill='none' stroke='%2315181c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+    background-image: var(--chk-off); }
+  .sel .chip .chk:checked, .dv.phone .chip .chk:checked { background-image: var(--chk-on); }
 
   /* Day view on phone */
 
@@ -69,8 +68,8 @@
 
 /* Polish: roomy cards on phone too */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
-  .sel .chip { background: #252b32; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
-  .pcell.selected { outline: 2px solid #6b9bff; outline-offset: -2px; border-radius: 10px; }
+  .sel .chip { border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+  .pcell.selected { outline: 2px solid var(--acc); outline-offset: -2px; border-radius: 10px; }
 }
 
 /* "Outlined" contrast on phone: the grid stays borderless, list chips get a border. */
@@ -95,3 +94,10 @@
   .bottom.two { grid-template-columns: 1fr 1fr; }
   .todo-list.phone { padding: 16px calc(env(safe-area-inset-right) + 12px) 24px calc(env(safe-area-inset-left) + 12px); }
 }
+
+/* Appearance gear in the phone header: a 44x44 target at the end of the Calendar | To-dos row. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .app.phone .top:has(.gear) .seg { flex: 1 0 calc(100% - 54px); }
+}
+.app.phone .top .btn.gear { order: 11; flex: none; width: 44px; min-height: 44px; padding: 0; }
+.app.phone .top .btn.gear svg { width: 20px; height: 20px; }

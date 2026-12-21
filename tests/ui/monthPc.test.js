@@ -7,6 +7,7 @@ test('chip shows hours, due oval and full name', () => {
   el.innerHTML = chipHtml({ id:'a', name:'Study for data structures final', hours:3, due:'2026-12-22', planned:'2026-12-21', start:null, done:false }, '2026-12-21', '2026-12-20')
   expect(el.querySelector('.pill').textContent).toBe('Tue 22')
   expect(el.querySelector('.pill').style.getPropertyValue('--c')).toBe('#f08c2e')
+  expect(el.querySelector('.chip').style.getPropertyValue('--c')).toBe('#f08c2e')
   expect(el.querySelector('b').textContent).toBe('Study for data structures final')
 })
 test('overdue chip says Overdue', () => { const el = document.createElement('div'); el.innerHTML = chipHtml({ id:'a', name:'x', hours:1, due:'2026-12-19', planned:'2026-12-20', start:null, done:false }, '2026-12-20', '2026-12-20'); expect(el.querySelector('.pill').textContent).toBe('Overdue') })

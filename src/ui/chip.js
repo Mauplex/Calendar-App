@@ -12,11 +12,12 @@ export function escapeHtml(s) {
 }
 
 // A to-do chip: hours and due-date oval on the top row, the full name below.
+// --c (urgency color) is on the chip too, for the Minimal skin's colored bar.
 export function chipHtml(todo, viewKey, today) {
   const u = urgency(todo.due, today, todo.done)
   const label = u.overdue ? 'Overdue' : formatDue(todo.due, viewKey)
   return (
-    `<div class="chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}">` +
+    `<div class="chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}" style="--c:${u.color}">` +
     `<span class="row"><span class="lead">` +
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
     `<span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span></span>` +

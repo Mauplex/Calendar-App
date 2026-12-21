@@ -38,3 +38,8 @@
 }
 
 #print-root .phol { font-size: 0.8em; font-style: italic; color: #333; line-height: 1.15; }
+
+/* Print stays black on white whatever color scheme or skin the screen uses. */
+#print-root { color-scheme: light; }
+#print-root .dow, #print-root .dh, #print-root .tot, #print-root .chip b { color: #111; }
+@media print { :root { color-scheme: light; } }

@@ -61,7 +61,7 @@ function rowHtml(todo, today) {
   const due = u.overdue ? 'Overdue' : formatDue(todo.due, today)
   const planned = effectivePlanned(todo, today)
   return (
-    `<li class="trow chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}">` +
+    `<li class="trow chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}" style="--c:${u.color}">` +
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
     `<div class="tmain"><b>${escapeHtml(todo.name)}</b>` +
     `<div class="tmeta"><span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span>` +
