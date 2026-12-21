@@ -72,3 +72,8 @@
   .sel .chip { background: #252b32; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
   .pcell.selected { outline: 2px solid #6b9bff; outline-offset: -2px; border-radius: 10px; }
 }
+
+/* "Outlined" contrast on phone: the grid stays borderless, list chips get a border. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .sel .chip { background: var(--chip); border: 1px solid var(--chip-edge); }
+}

@@ -168,3 +168,14 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 .top .title .yr { color: var(--mute); font-weight: 500; }
 .sheet-form .dur { display: flex; flex-direction: column; gap: 4px; }
 .sheet-form .dur-label { font-size: 13px; color: #9aa4ad; }
+
+/* ---- "Outlined" contrast (approved option B): crisp borders on day cards and to-dos ---- */
+:root { --bg: #12161a; --frame-line: #262b31; --chip: #232930; --chip-edge: #353e48;
+  --event: #2f3b4d; --btn: #262b31; --card: #181c21; --card-edge: #424c58; --out-card: #131619; }
+.app:not(.phone) .day { background: var(--card); border: 1px solid var(--card-edge); }
+.app:not(.phone) .day.out { background: var(--out-card); }
+.day.out .num { color: #6b747d; }
+.day.today.out .num { color: var(--bg); }
+.app:not(.phone) .chip { background: var(--chip); border-color: var(--chip-edge); }
+.tray .chip { background: var(--chip); }
+.blk.td { border-color: var(--chip-edge); }
