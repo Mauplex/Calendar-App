@@ -1,0 +1,50 @@
+import { occurrencesOn, editThisDay, skipThisDay, editThisAndLater, deleteThisAndLater } from './recurrence.js'
+
+// Applies event-form edits to the store. scope is 'day' (this day only) or 'later'
+// (this day and later) for a repeating event, and undefined otherwise.
+// The latest copy of the event in the store is used, not the one the form opened with.
+// Returns false, writing nothing, when the event was deleted (for example by a sync).
+
+const liveEvent = (store, event) => {
+  const current = store.getDoc().events[event.id]
+  return current && !current.deleted ? current : null
+}
+
+// The values the edit form starts from: the series, with title, start and end from that day.
+export function formValuesFor(doc, event, occurrenceDate) {
+  const occ = occurrencesOn(doc, occurrenceDate).find((o) => o.eventId === event.id)
+  return occ ? { ...event, title: occ.title, start: occ.start, end: occ.end } : event
+}
+
+// A new event (event null) starts on occurrenceDate.
+export function saveEventEdit(store, event, fields, scope, occurrenceDate, now) {
+  if (!event) {
+    store.addEvent({ ...fields, from: occurrenceDate })
+    return true
+  }
+  const current = liveEvent(store, event)
+  if (!current) return false
+  if (current.repeat.kind === 'none') {
+    store.putEvent({ ...current, ...fields })
+  } else if (scope === 'day') {
+    const ex = editThisDay(current, occurrenceDate, fields, now)
+    const existing = store.getDoc().exceptions[ex.id]
+    // A tombstone is only needed when there is a day change to remove.
+    if (!ex.deleted || (existing && !existing.deleted)) store.putException(ex)
+  } else {
+    const { oldEvent, newEvent, exceptions } = editThisAndLater(store.getDoc(), current, occurrenceDate, fields, now)
+    store.putEvent(occurrenceDate <= current.from ? { ...oldEvent, deleted: true } : oldEvent)
+    store.putEvent(newEvent)
+    for (const ex of exceptions) store.putException(ex)
+  }
+  return true
+}
+
+export function deleteEventEdit(store, event, scope, occurrenceDate, now) {
+  const current = liveEvent(store, event)
+  if (!current) return false
+  if (current.repeat.kind === 'none') store.putEvent({ ...current, deleted: true })
+  else if (scope === 'day') store.putException(skipThisDay(current, occurrenceDate, now))
+  else store.putEvent(deleteThisAndLater(current, occurrenceDate, now))
+  return true
+}

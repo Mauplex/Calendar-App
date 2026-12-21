@@ -1,0 +1,11 @@
+import { daysBetween, addDays, formatDue, formatTime, formatRange, monthGrid, todayKey } from '../../src/lib/dates.js'
+test('daysBetween across DST', () => { expect(daysBetween('2027-03-13','2027-03-15')).toBe(2) })
+test('daysBetween across year end', () => { expect(daysBetween('2026-12-30','2027-01-02')).toBe(3) })
+test('negative when past', () => { expect(daysBetween('2026-12-21','2026-12-20')).toBe(-1) })
+test('addDays over month end', () => { expect(addDays('2026-12-31', 1)).toBe('2027-01-01') })
+test('formatDue same month', () => { expect(formatDue('2026-12-21','2026-12-20')).toBe('Mon 21') })
+test('formatDue other month', () => { expect(formatDue('2027-01-05','2026-12-30')).toBe('Jan 5') })
+test('formatTime', () => { expect(formatTime(540)).toBe('9 AM'); expect(formatTime(1050)).toBe('5:30 PM'); expect(formatTime(0)).toBe('12 AM'); expect(formatTime(720)).toBe('12 PM') })
+test('formatRange', () => { expect(formatRange(540,1020)).toBe('9–5'); expect(formatRange(570,1050)).toBe('9:30–5:30') })
+test('monthGrid Dec 2026 starts Sun Nov 29, 35 days', () => { const g = monthGrid(2026, 11); expect(g[0]).toBe('2026-11-29'); expect(g.length).toBe(35); expect(g.at(-1)).toBe('2027-01-02') })
+test('todayKey uses local date', () => { expect(todayKey(new Date(2026, 11, 20, 23, 30))).toBe('2026-12-20') })

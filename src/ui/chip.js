@@ -1,0 +1,25 @@
+import { urgency } from '../model/urgency.js'
+import { formatDue } from '../lib/dates.js'
+
+export function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+// A to-do chip: hours and due-date oval on the top row, the full name below.
+export function chipHtml(todo, viewKey, today) {
+  const u = urgency(todo.due, today, todo.done)
+  const label = u.overdue ? 'Overdue' : formatDue(todo.due, viewKey)
+  return (
+    `<div class="chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}">` +
+    `<span class="row"><span class="lead">` +
+    `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
+    `<span class="hrs">${escapeHtml(todo.hours)}h</span></span>` +
+    `<span class="pill" style="--c:${u.color}">${escapeHtml(label)}</span></span>` +
+    `<b>${escapeHtml(todo.name)}</b></div>`
+  )
+}

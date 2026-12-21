@@ -1,0 +1,288 @@
+import { vi } from 'vitest'
+import { renderDayView } from '../../src/ui/dayView.js'
+import { createStore } from '../../src/model/store.js'
+import { renderMonthPc } from '../../src/ui/monthPc.js'
+import { renderLayout } from '../../src/ui/layout.js'
+
+const DAY = '2026-12-21'
+const TODAY = '2026-12-20'
+
+function setup(mode = 'pc', extra = {}) {
+  const s = createStore()
+  const placed = s.addTodo({ name: 'Write lab report', hours: 3, due: '2026-12-22', planned: DAY, start: 1080 })
+  const loose = s.addTodo({ name: 'Email advisor', hours: 0.5, due: '2026-12-30', planned: DAY })
+  s.addEvent({ title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', until: null })
+  const calls = { edit: [], event: [], done: [] }
+  const root = document.createElement('div')
+  document.body.append(root)
+  renderDayView(root, {
+    store: s, dayKey: DAY, today: TODAY, mode,
+    onEditTodo: (id) => calls.edit.push(id),
+    onEditEvent: (eventId, date) => calls.event.push([eventId, date]),
+    onToggleDone: (id) => calls.done.push(id),
+    ...extra,
+  })
+  return { s, root, placed, loose, calls }
+}
+
+afterEach(() => { document.body.innerHTML = ''; vi.useRealTimers() })
+
+function fire(el, type, x, y, id = 1) {
+  const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
+  Object.defineProperty(e, 'pointerId', { value: id })
+  el.dispatchEvent(e)
+  return e
+}
+const rect = (top, left, w, h) => ({ top, left, right: left + w, bottom: top + h, width: w, height: h, x: left, y: top })
+function mockRects(root, tl = rect(0, 100, 400, 1056), tray = rect(0, 600, 240, 600)) {
+  root.querySelector('.tl').getBoundingClientRect = () => tl
+  root.querySelector('.tray').getBoundingClientRect = () => tray
+  root.querySelector('.tlwrap').getBoundingClientRect = () => rect(tl.top, tl.left, tl.width, 1056)
+  for (const b of root.querySelectorAll('.blk.td')) b.getBoundingClientRect = () => rect(tl.top + parseFloat(b.style.top), tl.left, tl.width, parseFloat(b.style.height))
+}
+
+test('placed to-do is positioned, unplaced to-do is in the panel', () => {
+  const { root, placed, loose } = setup()
+  const blk = root.querySelector(`.blk.td[data-id="${placed.id}"]`)
+  expect(blk.style.top).toBe('792px')
+  expect(blk.style.height).toBe(`${3 * 44 - 3}px`)
+  expect(root.querySelector('.tl').style.height).toBe('1056px')
+  expect(root.querySelector(`.tray .chip[data-id="${loose.id}"]`)).not.toBeNull()
+  expect(root.querySelector(`.tl .chip[data-id="${loose.id}"]`)).toBeNull()
+  expect(root.querySelector('.tray h3').textContent).toBe('Not on the timeline yet')
+})
+
+test('event block, clash class only on to-dos, summary text', () => {
+  const { root, placed } = setup()
+  const ev = root.querySelector('.blk.ev')
+  expect(ev.style.top).toBe('396px')
+  expect(ev.textContent).toContain('Work')
+  expect(ev.classList.contains('clash')).toBe(false)
+  expect(root.querySelector(`.blk.td[data-id="${placed.id}"]`).classList.contains('clash')).toBe(false) // 18:00 starts after the event ends at 17:00
+  expect(root.querySelector('.sum').textContent).toBe('Events 8h · To-dos 3.5h (3h placed) · Free after 9 PM')
+})
+
+test('clashing to-do gets clash class', () => {
+  const { s, root } = setup()
+  const t = s.addTodo({ name: 'Overlap', hours: 1, due: '2026-12-30', planned: DAY, start: 960 })
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector(`.blk.td[data-id="${t.id}"]`).classList.contains('clash')).toBe(true)
+  expect(root.querySelector('.blk.ev').classList.contains('clash')).toBe(false)
+})
+
+test('block past midnight is clamped to 24:00; rolled to-do has no start', () => {
+  const s = createStore()
+  const late = s.addTodo({ name: 'Late', hours: 3, due: '2026-12-30', planned: DAY, start: 1380 })
+  const old = s.addTodo({ name: 'Old', hours: 1, due: '2026-12-30', planned: '2026-12-10', start: 600 })
+  const root = document.createElement('div')
+  renderDayView(root, { store: s, dayKey: TODAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.tl .blk.td')).toBeNull()
+  expect(root.querySelector(`.tray .chip[data-id="${old.id}"]`)).not.toBeNull()
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector(`.blk.td[data-id="${late.id}"]`).style.height).toBe(`${44 - 3}px`)
+})
+
+test('opens scrolled to 7 AM', () => {
+  const { root } = setup()
+  expect(root.querySelector('.tlwrap').scrollTop).toBe(7 * 44)
+})
+
+test('phone mode renders the unplaced strip above the timeline', () => {
+  const { root, loose } = setup('phone')
+  const strip = root.querySelector('.strip')
+  expect(strip).not.toBeNull()
+  expect(strip.querySelector(`.chip[data-id="${loose.id}"]`)).not.toBeNull()
+  expect(strip.compareDocumentPosition(root.querySelector('.tl')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('clicks: checkbox toggles, block opens form, event opens event editor', () => {
+  const { root, placed, loose, calls, s } = setup()
+  root.querySelector(`.tl .chip[data-id="${placed.id}"] .chk`).click()
+  root.querySelector(`.tl .chip[data-id="${placed.id}"] b`).click()
+  root.querySelector(`.tray .chip[data-id="${loose.id}"] b`).click()
+  root.querySelector('.blk.ev').click()
+  expect(calls.done).toEqual([placed.id])
+  expect(calls.edit).toEqual([placed.id, loose.id])
+  expect(calls.event).toEqual([[Object.keys(s.getDoc().events)[0], DAY]])
+})
+
+test('PC: dragging an unplaced chip onto the timeline sets a snapped start once', () => {
+  const { root, s, loose } = setup('pc')
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const chip = root.querySelector(`.tray .chip[data-id="${loose.id}"]`)
+  fire(chip, 'pointerdown', 650, 30)
+  fire(chip, 'pointermove', 640, 100)
+  fire(chip, 'pointermove', 300, 500)
+  fire(chip, 'pointerup', 300, 500)
+  // grab offset clamps to 20px: top = 480px -> 654 min -> snaps to 660 (11 AM)
+  expect(spy).toHaveBeenCalledTimes(1)
+  expect(spy).toHaveBeenCalledWith(loose.id, { start: 660 }, expect.stringMatching(/^\d{4}-\d\d-\d\d$/))
+})
+
+test('PC: small movement is a click, not a drag', () => {
+  const { root, s, loose, calls } = setup('pc')
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const chip = root.querySelector(`.tray .chip[data-id="${loose.id}"]`)
+  fire(chip, 'pointerdown', 650, 30)
+  fire(chip, 'pointermove', 652, 32)
+  fire(chip, 'pointerup', 652, 32)
+  chip.querySelector('b').click()
+  expect(spy).not.toHaveBeenCalled()
+  expect(calls.edit).toEqual([loose.id])
+})
+
+test('click right after a drag is swallowed', () => {
+  const { root, loose, calls } = setup('pc')
+  mockRects(root)
+  const chip = root.querySelector(`.tray .chip[data-id="${loose.id}"]`)
+  fire(chip, 'pointerdown', 650, 30)
+  fire(chip, 'pointermove', 300, 500)
+  fire(chip, 'pointerup', 300, 500)
+  chip.querySelector('b').click()
+  expect(calls.edit).toEqual([])
+})
+
+test('dragging a placed block onto the panel unplaces it', () => {
+  const { root, s, placed } = setup('pc')
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const blk = root.querySelector(`.blk.td[data-id="${placed.id}"]`)
+  fire(blk, 'pointerdown', 200, 800)
+  fire(blk, 'pointermove', 400, 700)
+  fire(blk, 'pointermove', 700, 200)
+  fire(blk, 'pointerup', 700, 200)
+  expect(spy).toHaveBeenCalledWith(placed.id, { start: null }, expect.any(String))
+  expect(spy).toHaveBeenCalledTimes(1)
+})
+
+test('dropping outside both targets changes nothing', () => {
+  const { root, s, placed } = setup('pc')
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const blk = root.querySelector(`.blk.td[data-id="${placed.id}"]`)
+  fire(blk, 'pointerdown', 200, 800)
+  fire(blk, 'pointermove', 50, 800)
+  fire(blk, 'pointerup', 50, 800)
+  expect(spy).not.toHaveBeenCalled()
+})
+
+test('resize handle sets hours, snapped, minimum 0.25', () => {
+  const { root, s, placed } = setup('pc')
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const h = root.querySelector(`.blk.td[data-id="${placed.id}"] .rz`)
+  fire(h, 'pointerdown', 200, 900)
+  fire(h, 'pointermove', 200, 900 + 22) // +30 min
+  fire(h, 'pointerup', 200, 922)
+  expect(spy).toHaveBeenCalledWith(placed.id, { hours: 3.5 }, expect.any(String))
+  spy.mockClear()
+  fire(h, 'pointerdown', 200, 900)
+  fire(h, 'pointermove', 200, 100)
+  fire(h, 'pointerup', 200, 100)
+  expect(spy).toHaveBeenCalledWith(placed.id, { hours: 0.25 }, expect.any(String))
+})
+
+test('phone: drag needs a 400 ms hold; moving early cancels so scrolling works', () => {
+  vi.useFakeTimers()
+  const { root, s, loose } = setup('phone')
+  mockRects(root, rect(0, 0, 400, 1056), rect(-200, 0, 400, 100))
+  const spy = vi.spyOn(s, 'updateTodo')
+  const chip = root.querySelector(`.strip .chip[data-id="${loose.id}"]`)
+  // moves 30px before the hold: no drag
+  fire(chip, 'pointerdown', 50, -150)
+  fire(chip, 'pointermove', 50, -120)
+  vi.advanceTimersByTime(500)
+  fire(chip, 'pointermove', 100, 500)
+  fire(chip, 'pointerup', 100, 500)
+  expect(spy).not.toHaveBeenCalled()
+  // hold, then drag
+  fire(chip, 'pointerdown', 50, -150)
+  vi.advanceTimersByTime(450)
+  fire(chip, 'pointermove', 100, 500)
+  fire(chip, 'pointerup', 100, 500)
+  expect(spy).toHaveBeenCalledTimes(1)
+  expect(spy.mock.calls[0][1]).toHaveProperty('start')
+})
+
+test('month: dragging a chip to another day moves it', () => {
+  const s = createStore()
+  const t = s.addTodo({ name: 'Move me', hours: 1, due: '2026-12-30', planned: DAY })
+  const spy = vi.fn()
+  const root = document.createElement('div')
+  renderMonthPc(root, { store: s, year: 2026, month0: 11, today: TODAY, onOpenDay() {}, onEditTodo() {}, onMoveTodo: spy })
+  const target = root.querySelector('[data-day="2026-12-24"]')
+  target.getBoundingClientRect = () => rect(100, 100, 100, 100)
+  const chip = root.querySelector(`.chip[data-id="${t.id}"]`)
+  fire(chip, 'pointerdown', 10, 10)
+  fire(chip, 'pointermove', 150, 150)
+  fire(chip, 'pointerup', 150, 150)
+  expect(spy).toHaveBeenCalledTimes(1)
+  expect(spy).toHaveBeenCalledWith(t.id, '2026-12-24')
+})
+
+test('layout shows a back button only when onBack is given', () => {
+  const root = document.createElement('div')
+  const calls = []
+  renderLayout(root, { mode: 'pc', title: 'x', onBack: () => calls.push('back') })
+  root.querySelector('[data-act="back"]').click()
+  expect(calls).toEqual(['back'])
+  renderLayout(root, { mode: 'pc', title: 'x' })
+  expect(root.querySelector('[data-act="back"]')).toBeNull()
+})
+
+test('moving a placed block keeps the grab point: +44px moves exactly 60 min, small move does nothing', () => {
+  const { root, s, placed } = setup('pc')
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const blk = root.querySelector(`.blk.td[data-id="${placed.id}"]`)
+  fire(blk, 'pointerdown', 200, 852) // 60px below the block top (792)
+  fire(blk, 'pointermove', 200, 880)
+  fire(blk, 'pointermove', 200, 896)
+  fire(blk, 'pointerup', 200, 896)
+  expect(spy).toHaveBeenCalledTimes(1)
+  expect(spy).toHaveBeenCalledWith(placed.id, { start: 1140 }, expect.any(String))
+  spy.mockClear()
+  fire(blk, 'pointerdown', 200, 852)
+  fire(blk, 'pointermove', 200, 857)
+  fire(blk, 'pointerup', 200, 857)
+  expect(spy).not.toHaveBeenCalled()
+})
+
+test('a 15-minute block keeps a grabbable body, and clicking the body opens the editor', () => {
+  const { s, calls } = setup('pc')
+  const t = s.addTodo({ name: 'Tiny', hours: 0.25, due: '2026-12-30', planned: DAY, start: 600 })
+  const root = document.createElement('div')
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc', onEditTodo: (id) => calls.edit.push(id) })
+  const blk = root.querySelector(`.blk.td[data-id="${t.id}"]`)
+  expect(parseFloat(blk.style.height)).toBeGreaterThanOrEqual(22)
+  blk.click()
+  expect(calls.edit).toEqual([t.id])
+})
+
+test('dropping over the header area (outside the visible timeline) does nothing', () => {
+  const { root, s, loose } = setup('pc')
+  mockRects(root)
+  root.querySelector('.tlwrap').getBoundingClientRect = () => rect(100, 100, 400, 500)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const chip = root.querySelector(`.tray .chip[data-id="${loose.id}"]`)
+  fire(chip, 'pointerdown', 650, 30)
+  fire(chip, 'pointermove', 300, 50)
+  fire(chip, 'pointerup', 300, 50)
+  expect(spy).not.toHaveBeenCalled()
+})
+
+test('resize never runs past 24:00', () => {
+  const { root, s } = setup('pc')
+  const t = s.addTodo({ name: 'Late', hours: 1, due: '2026-12-30', planned: DAY, start: 1380 })
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const h = root.querySelector(`.blk.td[data-id="${t.id}"] .rz`)
+  fire(h, 'pointerdown', 200, 900)
+  fire(h, 'pointermove', 200, 1500)
+  fire(h, 'pointerup', 200, 1500)
+  expect(spy).not.toHaveBeenCalled() // already 1h to midnight: clamped to the same value
+  expect(s.getDoc().todos[t.id].hours).toBe(1)
+})

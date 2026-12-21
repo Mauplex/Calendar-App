@@ -1,0 +1,68 @@
+/* Phone layout (iPhone, installed as a Home Screen app), portrait and landscape.
+   Keep in step with PHONE_MEDIA_QUERIES in src/ui/layout.js. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+
+  .app.phone { padding: 0; }
+  .app.phone .top { justify-content: flex-start; gap: 10px; flex: none;
+    padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 10px calc(env(safe-area-inset-left) + 14px); }
+  /* The title keeps priority; the status label shrinks and ellipsizes first. */
+  .app.phone .top .title { flex: 1 1 auto; min-width: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app.phone .top .btn { flex: none; min-height: 44px; font-size: 15px; padding: 0 12px; }
+  .app.phone .status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin: 0; font-size: 12px; }
+  .app.phone .content { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+  .bottom { flex: none; display: grid; grid-template-columns: 44px 1fr 44px 1.5fr 1.5fr; gap: 6px;
+    padding: 8px calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 10px);
+    background: var(--bg); border-top: 1px solid var(--frame-line); }
+  .bottom .btn { min-height: 44px; font-size: 15px; padding: 0 6px; border-radius: 10px; white-space: nowrap; }
+  .bottom .btn[data-act='prev'], .bottom .btn[data-act='next'] { font-size: 22px; line-height: 1; }
+
+  /* Month: dots grid */
+  .month-phone { padding-bottom: 12px; }
+  .pdows, .pgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .pdows { padding: 4px 4px 0; text-align: center; font-size: 12px; color: #7d8790; }
+  .pgrid { padding: 0 4px; grid-template-rows: repeat(var(--weeks), 52px); touch-action: pan-y;
+    user-select: none; -webkit-user-select: none; }
+  .pcell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
+    padding-top: 4px; min-height: 44px; cursor: pointer; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+  .pcell .num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; }
+  .pcell.other .num { color: #5d666e; }
+  .pcell.today .num { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .pcell.selected { outline: 1.5px solid var(--mute); outline-offset: -2px; }
+  .pcell .dots { display: flex; align-items: center; justify-content: center; gap: 2px; height: 8px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex: none; }
+  .pcell .more { font-size: 9px; line-height: 1; color: var(--mute); margin-left: 1px; }
+
+  /* Selected-day list */
+  .sel { padding: 14px 14px 0; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--frame-line); margin-top: 6px; }
+  .sel-head { display: flex; align-items: center; gap: 10px; }
+  .sel-head h2 { margin: 0; font: 600 18px 'Space Grotesk', sans-serif; }
+  .sel-head .tot { font-size: 13px; color: var(--mute); }
+  .sel-head .btn { margin-left: auto; min-height: 44px; font-size: 15px; padding: 0 14px; }
+  .sel .evl { font-size: 13px; padding: 4px 8px; border-radius: 6px; }
+  .sel .empty { margin: 0; color: var(--mute); font-size: 14px; }
+  .sel .chip { font-size: 14px; padding: 8px 10px; border-radius: 10px; }
+  .sel .chip .row { margin-bottom: 6px; }
+  .sel .chip .lead { gap: 8px; }
+  .sel .chip .hrs { font-size: 13px; }
+  .sel .chip b { font-size: 15px; }
+  .sel .chip .pill { font-size: 12px; padding: 4px 9px; }
+
+  /* Done checkbox: a 44x44 hit area with a 22px box drawn inside it. Negative margins keep the chip compact. */
+  .sel .chip .chk, .dv.phone .chip .chk { -webkit-appearance: none; appearance: none; width: 44px; height: 44px;
+    margin: -11px -8px -11px -11px; border: 0; background: none center / 22px 22px no-repeat; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='none' stroke='%239aa4ad' stroke-width='2'/%3E%3C/svg%3E"); }
+  .sel .chip .chk:checked, .dv.phone .chip .chk:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%239aa4ad'/%3E%3Cpath d='M6 11.5l3.5 3.5L16 8' fill='none' stroke='%2315181c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+  /* Day view on phone */
+
+  /* Dialogs become bottom sheets */
+  dialog.sheet { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 90vh; max-height: 90dvh; overflow-y: auto;
+    border-radius: 16px 16px 0 0; border-bottom: 0;
+    padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); }
+}
+
+.app.phone button.status { min-height: 44px; padding: 0 12px; }

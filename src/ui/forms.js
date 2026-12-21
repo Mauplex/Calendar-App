@@ -1,0 +1,222 @@
+import { escapeHtml } from './chip.js'
+
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+// In-page <dialog>, with a fallback for browsers/jsdom without showModal.
+// Cancel buttons and Esc close it. A tap outside closes it only with dismissOnOutsideTap,
+// which is used for confirm dialogs alone: forms would lose what was typed.
+function openDialog(html, { onClose, dismissOnOutsideTap = false } = {}) {
+  const dlg = document.createElement('dialog')
+  dlg.className = 'sheet'
+  dlg.innerHTML = html
+  document.body.appendChild(dlg)
+  let closed = false
+  const close = () => {
+    if (closed) return
+    closed = true
+    if (typeof dlg.close === 'function') {
+      try { dlg.close() } catch { /* already closed */ }
+    }
+    dlg.removeAttribute('open')
+    dlg.remove()
+    onClose?.()
+  }
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); close() })
+  if (dismissOnOutsideTap) dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) close() })
+  if (typeof dlg.showModal === 'function') dlg.showModal()
+  else dlg.setAttribute('open', '')
+  return { dlg, close }
+}
+
+function setError(dlg, field, message) {
+  const el = dlg.querySelector(`[data-error="${field}"]`)
+  if (el) el.textContent = message
+}
+const clearErrors = (dlg) => dlg.querySelectorAll('[data-error]').forEach((e) => { e.textContent = '' })
+
+const toMinutes = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+const toHhmm = (min) =>
+  `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+export function confirmDialog(message, confirmLabel = 'OK') {
+  return new Promise((resolve) => {
+    let result = false
+    const { dlg, close } = openDialog(
+      `<form method="dialog" class="sheet-form"><p class="sheet-msg">${escapeHtml(message)}</p>` +
+      `<div class="sheet-actions"><button type="button" class="btn big" data-act="cancel">Cancel</button>` +
+      `<button type="button" class="btn big danger" data-act="ok">${escapeHtml(confirmLabel)}</button></div></form>`,
+      { onClose: () => resolve(result), dismissOnOutsideTap: true },
+    )
+    dlg.querySelector('[data-act=cancel]').addEventListener('click', close)
+    dlg.querySelector('[data-act=ok]').addEventListener('click', () => { result = true; close() })
+  })
+}
+
+// The sync status menu: Sync now, or Disconnect Dropbox (after a confirm).
+export function openStatusMenu({ onSyncNow, onDisconnect }) {
+  const { dlg, close } = openDialog(
+    `<form method="dialog" class="sheet-form"><p class="sheet-msg">Dropbox sync</p>` +
+    `<div class="sheet-actions stack"><button type="button" class="btn big" data-act="sync">Sync now</button>` +
+    `<button type="button" class="btn big danger" data-act="disconnect">Disconnect Dropbox</button>` +
+    `<button type="button" class="btn big" data-act="cancel">Cancel</button></div></form>`,
+    { dismissOnOutsideTap: true },
+  )
+  dlg.addEventListener('click', async (e) => {
+    const act = e.target.closest('button[data-act]')?.dataset.act
+    if (!act) return
+    close()
+    if (act === 'sync') onSyncNow()
+    else if (act === 'disconnect' &&
+      await confirmDialog('Disconnect Dropbox? Your data stays on this device.', 'Disconnect')) onDisconnect()
+  })
+}
+
+// Asks "This day only" / "This day and later"; calls onPick('day' | 'later').
+function scopeDialog(message, onPick) {
+  const { dlg, close } = openDialog(
+    `<form method="dialog" class="sheet-form"><p class="sheet-msg">${escapeHtml(message)}</p>` +
+    `<div class="sheet-actions stack"><button type="button" class="btn big" data-scope="day">This day only</button>` +
+    `<button type="button" class="btn big" data-scope="later">This day and later</button>` +
+    `<button type="button" class="btn big" data-act="cancel">Cancel</button></div></form>`,
+  )
+  dlg.addEventListener('click', (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    if (b.dataset.scope) { close(); onPick(b.dataset.scope) }
+    else if (b.dataset.act === 'cancel') close()
+  })
+}
+
+export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
+  const planned = todo?.planned ?? defaultDay
+  const due = todo?.due ?? planned
+  const { dlg, close } = openDialog(
+    `<form class="sheet-form" novalidate><h2>${todo ? 'Edit to-do' : 'New to-do'}</h2>` +
+    `<label>Name<input name="name" type="text" value="${escapeHtml(todo?.name ?? '')}" autocomplete="off"></label>` +
+    `<div class="err" data-error="name"></div>` +
+    `<label>Time estimate (hours)<input name="hours" type="number" step="0.25" min="0.25" inputmode="decimal" value="${escapeHtml(todo?.hours ?? 1)}"></label>` +
+    `<div class="err" data-error="hours"></div>` +
+    `<label>Due<input name="due" type="date" value="${escapeHtml(due)}"></label>` +
+    `<label>Planned day<input name="planned" type="date" value="${escapeHtml(planned)}"></label>` +
+    (todo ? `<label class="check"><input name="done" type="checkbox"${todo.done ? ' checked' : ''}> Done</label>` : '') +
+    `<div class="sheet-actions">` +
+    (todo && onDelete ? `<button type="button" class="btn big danger" data-act="delete">Delete</button>` : '') +
+    `<button type="button" class="btn big" data-act="cancel">Cancel</button>` +
+    `<button type="submit" class="btn big primary">Save</button></div></form>`,
+  )
+  const form = dlg.querySelector('form')
+  const field = (n) => form.elements[n]
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    clearErrors(dlg)
+    const name = field('name').value.trim()
+    const hours = Number(field('hours').value)
+    let ok = true
+    if (!name) { setError(dlg, 'name', 'Give it a name'); ok = false }
+    if (field('hours').value.trim() === '' || !(hours >= 0.25) || !Number.isInteger(hours * 4)) {
+      setError(dlg, 'hours', 'Use quarter hours, like 1.25'); ok = false
+    }
+    if (!ok) return
+    const plannedDay = field('planned').value || defaultDay
+    const fields = { name, hours, due: field('due').value || plannedDay, planned: plannedDay }
+    if (todo) fields.done = field('done').checked
+    close()
+    onSave(fields)
+  })
+  dlg.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]')
+    if (!b) return
+    if (b.dataset.act === 'cancel') close()
+    else if (b.dataset.act === 'delete') {
+      if (await confirmDialog('Delete this to-do?', 'Delete')) { close(); onDelete() }
+    }
+  })
+}
+
+// For a repeating event the form asks for the scope: 'day' (this day only, the default) or
+// 'later' (this day and later). Repeat and Until apply to the series, so 'day' hides them.
+export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDelete }) {
+  const repeating = !!event && event.repeat.kind !== 'none'
+  const repeat = event?.repeat ?? { kind: 'none', days: [] }
+  const day = occurrenceDate ?? defaultDay
+  const toggles = DOW.map((d, i) =>
+    `<button type="button" class="dow-toggle" data-dow="${i}" aria-pressed="${repeat.days?.includes(i) ? 'true' : 'false'}">${d}</button>`).join('')
+  const scopeHtml = repeating
+    ? `<div class="scope" role="radiogroup" aria-label="Change">` +
+      `<label class="check"><input type="radio" name="scope" value="day" checked> This day only</label>` +
+      `<label class="check"><input type="radio" name="scope" value="later"> This day and later</label></div>`
+    : ''
+  const { dlg, close } = openDialog(
+    `<form class="sheet-form" novalidate><h2>${event ? 'Edit event' : 'New event'}</h2>` +
+    scopeHtml +
+    `<label>Title<input name="title" type="text" value="${escapeHtml(event?.title ?? '')}" autocomplete="off"></label>` +
+    `<div class="err" data-error="title"></div>` +
+    `<div class="pair"><label>Start<input name="start" type="time" step="900" value="${toHhmm(event?.start ?? 540)}"></label>` +
+    `<label>End<input name="end" type="time" step="900" value="${toHhmm(event?.end ?? 600)}"></label></div>` +
+    `<div class="err" data-error="end"></div>` +
+    `<div class="series"${repeating ? ' hidden' : ''}>` +
+    `<label>Repeat<select name="repeat">` +
+    [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['days', 'Chosen days']]
+      .map(([v, l]) => `<option value="${v}"${repeat.kind === v ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select></label>` +
+    `<div class="dow-row"${repeat.kind === 'days' ? '' : ' hidden'}>${toggles}</div>` +
+    `<div class="err" data-error="days"></div>` +
+    `<label>Until (optional)<input name="until" type="date" value="${escapeHtml(event?.until ?? '')}"></label>` +
+    `<div class="err" data-error="until"></div></div>` +
+    `<div class="sheet-actions">` +
+    (event ? `<button type="button" class="btn big danger" data-act="delete">Delete</button>` : '') +
+    `<button type="button" class="btn big" data-act="cancel">Cancel</button>` +
+    `<button type="submit" class="btn big primary">Save</button></div></form>`,
+  )
+  const form = dlg.querySelector('form')
+  const row = dlg.querySelector('.dow-row')
+  const series = dlg.querySelector('.series')
+  const scope = () => (repeating ? form.querySelector('[name=scope]:checked').value : undefined)
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'scope') series.hidden = scope() === 'day'
+  })
+  form.elements.repeat.addEventListener('change', () => { row.hidden = form.elements.repeat.value !== 'days' })
+  row.addEventListener('click', (e) => {
+    const b = e.target.closest('.dow-toggle')
+    if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')
+  })
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    clearErrors(dlg)
+    const title = form.elements.title.value.trim()
+    const start = toMinutes(form.elements.start.value || '00:00')
+    const end = toMinutes(form.elements.end.value || '00:00')
+    const kind = form.elements.repeat.value
+    const days = kind === 'days'
+      ? [...row.querySelectorAll('.dow-toggle')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.dow))
+      : []
+    const until = form.elements.until.value || null
+    const seriesShown = !series.hidden
+    let ok = true
+    if (!title) { setError(dlg, 'title', 'Give it a title'); ok = false }
+    if (!(end > start)) { setError(dlg, 'end', 'End must be after start'); ok = false }
+    if (seriesShown && kind === 'days' && days.length === 0) { setError(dlg, 'days', 'Pick at least one day'); ok = false }
+    if (seriesShown && until && until < day) { setError(dlg, 'until', 'Until must be on or after the start day'); ok = false }
+    if (!ok) return
+    const fields = { title, start, end, repeat: { kind, days }, until }
+    close()
+    onSave(fields, scope())
+  })
+  dlg.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]')
+    if (!b) return
+    if (b.dataset.act === 'cancel') close()
+    else if (b.dataset.act === 'delete') {
+      if (repeating) {
+        close()
+        scopeDialog('Delete this day only, or this day and all later days?', (picked) => onDelete(picked))
+      } else if (await confirmDialog('Delete this event?', 'Delete')) {
+        close()
+        onDelete(undefined)
+      }
+    }
+  })
+}

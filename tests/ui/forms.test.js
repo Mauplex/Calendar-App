@@ -1,0 +1,225 @@
+import { openTodoForm, openEventForm, confirmDialog } from '../../src/ui/forms.js'
+
+const q = (sel) => document.querySelector(sel)
+const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+const setVal = (sel, v) => { q(sel).value = v }
+const submit = () => q('dialog form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+const buttonByText = (t) => [...document.querySelectorAll('dialog button')].filter((b) => b.textContent.trim() === t).pop()
+
+afterEach(() => { document.body.innerHTML = '' })
+
+test('todo form saves name, hours, due and planned defaults', () => {
+  const onSave = vi.fn()
+  openTodoForm({ defaultDay: '2026-12-21', onSave })
+  setVal('[name=name]', 'A')
+  setVal('[name=hours]', '1.5')
+  submit()
+  expect(onSave).toHaveBeenCalledWith({ name: 'A', hours: 1.5, due: '2026-12-21', planned: '2026-12-21' })
+})
+
+test('todo form rejects hours that are not quarter hours', () => {
+  const onSave = vi.fn()
+  openTodoForm({ defaultDay: '2026-12-21', onSave })
+  setVal('[name=name]', 'A')
+  setVal('[name=hours]', '0.3')
+  submit()
+  expect(q('dialog').textContent).toContain('Use quarter hours, like 1.25')
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('todo form requires a name', () => {
+  const onSave = vi.fn()
+  openTodoForm({ defaultDay: '2026-12-21', onSave })
+  setVal('[name=hours]', '1')
+  submit()
+  expect(q('dialog').textContent).toContain('Give it a name')
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('editing a todo prefills, shows Done and Delete', async () => {
+  const onSave = vi.fn(); const onDelete = vi.fn()
+  const todo = { id: 'a', name: 'X', hours: 2, due: '2026-12-25', planned: '2026-12-22', done: false }
+  openTodoForm({ todo, defaultDay: '2026-12-22', onSave, onDelete })
+  expect(q('[name=name]').value).toBe('X')
+  expect(q('[name=done]')).not.toBeNull()
+  click(q('[name=done]'))
+  submit()
+  expect(onSave).toHaveBeenCalledWith({ name: 'X', hours: 2, due: '2026-12-25', planned: '2026-12-22', done: true })
+})
+
+test('deleting a todo asks Delete this to-do?', async () => {
+  const onDelete = vi.fn()
+  const todo = { id: 'a', name: 'X', hours: 2, due: '2026-12-25', planned: '2026-12-22', done: false }
+  openTodoForm({ todo, defaultDay: '2026-12-22', onSave() {}, onDelete })
+  click(buttonByText('Delete'))
+  expect(q('dialog:last-of-type').textContent).toContain('Delete this to-do?')
+  click(buttonByText('Delete'))
+  await vi.waitFor(() => expect(onDelete).toHaveBeenCalled())
+})
+
+const ev = { id: 'e', title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', until: null }
+
+test('event form rejects end before start', () => {
+  const onSave = vi.fn()
+  openEventForm({ defaultDay: '2026-12-21', onSave, onDelete() {} })
+  setVal('[name=title]', 'Gym')
+  setVal('[name=start]', '10:00')
+  setVal('[name=end]', '09:00')
+  submit()
+  expect(q('dialog').textContent).toContain('End must be after start')
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('new event saves minutes and repeat days', () => {
+  const onSave = vi.fn()
+  openEventForm({ defaultDay: '2026-12-21', onSave, onDelete() {} })
+  setVal('[name=title]', 'Gym')
+  setVal('[name=start]', '09:30')
+  setVal('[name=end]', '10:45')
+  setVal('[name=repeat]', 'days')
+  click(q('[data-dow="1"]'))
+  click(q('[data-dow="3"]'))
+  submit()
+  expect(onSave).toHaveBeenCalledWith(
+    { title: 'Gym', start: 570, end: 645, repeat: { kind: 'days', days: [1, 3] }, until: null }, undefined)
+})
+
+test('editing a repeating event: the form asks for scope; this day and later', () => {
+  const onSave = vi.fn()
+  openEventForm({ event: ev, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave, onDelete() {} })
+  q('[name=scope][value=later]').checked = true
+  q('[name=scope][value=later]').dispatchEvent(new Event('change', { bubbles: true }))
+  submit()
+  expect(onSave).toHaveBeenCalledWith(
+    { title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, until: null }, 'later')
+  expect(q('dialog')).toBeNull()
+})
+
+test('editing a repeating event: this day only is the default and hides Repeat and Until', () => {
+  const onSave = vi.fn()
+  openEventForm({ event: ev, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave, onDelete() {} })
+  expect(q('[name=scope][value=day]').checked).toBe(true)
+  expect(q('[name=repeat]').closest('[hidden]')).not.toBeNull()
+  expect(q('[name=until]').closest('[hidden]')).not.toBeNull()
+  q('[name=scope][value=later]').checked = true
+  q('[name=scope][value=later]').dispatchEvent(new Event('change', { bubbles: true }))
+  expect(q('[name=repeat]').closest('[hidden]')).toBeNull()
+  expect(q('[name=until]').closest('[hidden]')).toBeNull()
+  q('[name=scope][value=day]').checked = true
+  q('[name=scope][value=day]').dispatchEvent(new Event('change', { bubbles: true }))
+  submit()
+  expect(onSave.mock.calls[0][1]).toBe('day')
+})
+
+test('a one-off or new event has no scope choice', () => {
+  openEventForm({ defaultDay: '2026-12-21', onSave() {}, onDelete() {} })
+  expect(q('[name=scope]')).toBeNull()
+  expect(q('[name=repeat]').closest('[hidden]')).toBeNull()
+})
+
+test('Until must be on or after the start day', () => {
+  const onSave = vi.fn()
+  openEventForm({ defaultDay: '2026-12-21', onSave, onDelete() {} })
+  setVal('[name=title]', 'Gym')
+  setVal('[name=repeat]', 'daily')
+  setVal('[name=until]', '2026-12-20')
+  submit()
+  expect(q('dialog').textContent).toContain('Until must be on or after the start day')
+  expect(onSave).not.toHaveBeenCalled()
+  setVal('[name=until]', '2026-12-21')
+  submit()
+  expect(onSave.mock.calls[0][0].until).toBe('2026-12-21')
+})
+
+test('editing this day and later checks Until against that day', () => {
+  const onSave = vi.fn()
+  openEventForm({ event: ev, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave, onDelete() {} })
+  q('[name=scope][value=later]').checked = true
+  q('[name=scope][value=later]').dispatchEvent(new Event('change', { bubbles: true }))
+  setVal('[name=until]', '2026-12-10')
+  submit()
+  expect(q('dialog').textContent).toContain('Until must be on or after the start day')
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('deleting a repeating event asks for scope', () => {
+  const onDelete = vi.fn()
+  openEventForm({ event: ev, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave() {}, onDelete })
+  click(buttonByText('Delete'))
+  click(buttonByText('This day only'))
+  expect(onDelete).toHaveBeenCalledWith('day')
+})
+
+test('deleting a non-repeating event confirms first', async () => {
+  const onDelete = vi.fn()
+  const one = { ...ev, repeat: { kind: 'none', days: [] } }
+  openEventForm({ event: one, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave() {}, onDelete })
+  click(buttonByText('Delete'))
+  click(buttonByText('Delete'))
+  await vi.waitFor(() => expect(onDelete).toHaveBeenCalledWith(undefined))
+})
+
+test('confirmDialog resolves false on Cancel and true on confirm', async () => {
+  let p = confirmDialog('Delete this to-do?', 'Delete')
+  expect(q('dialog').textContent).toContain('Delete this to-do?')
+  click(buttonByText('Cancel'))
+  expect(await p).toBe(false)
+  p = confirmDialog('Sure?', 'Delete')
+  click(buttonByText('Delete'))
+  expect(await p).toBe(true)
+  expect(q('dialog')).toBeNull()
+})
+
+test('a mousedown on the dialog itself does not close the to-do or event form', () => {
+  const mousedown = () => q('dialog').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  openTodoForm({ defaultDay: '2026-12-21', onSave() {} })
+  setVal('[name=name]', 'Typed')
+  mousedown()
+  expect(q('dialog')).not.toBeNull()
+  expect(q('[name=name]').value).toBe('Typed')
+  document.body.innerHTML = ''
+  openEventForm({ defaultDay: '2026-12-21', onSave() {}, onDelete() {} })
+  mousedown()
+  expect(q('dialog')).not.toBeNull()
+})
+
+test('Cancel and Esc still close the to-do form', () => {
+  openTodoForm({ defaultDay: '2026-12-21', onSave() {} })
+  click(buttonByText('Cancel'))
+  expect(q('dialog')).toBeNull()
+  openTodoForm({ defaultDay: '2026-12-21', onSave() {} })
+  q('dialog').dispatchEvent(new Event('cancel', { cancelable: true }))
+  expect(q('dialog')).toBeNull()
+})
+
+test('a tap outside a confirm dialog cancels it', async () => {
+  const p = confirmDialog('Sure?', 'Delete')
+  q('dialog').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  expect(await p).toBe(false)
+})
+
+test('date values are escaped in the forms', () => {
+  const bad = '"><b id="inj">'
+  openTodoForm({ todo: { id: 'a', name: 'X', hours: 1, due: bad, planned: bad, done: false }, defaultDay: '2026-12-21', onSave() {}, onDelete() {} })
+  expect(q('#inj')).toBeNull()
+  document.body.innerHTML = ''
+  openEventForm({ event: { ...ev, until: bad }, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave() {}, onDelete() {} })
+  expect(q('#inj')).toBeNull()
+})
+
+import { openStatusMenu } from '../../src/ui/forms.js'
+test('status menu: Sync now, and Disconnect Dropbox after a confirm', async () => {
+  const onSyncNow = vi.fn(); const onDisconnect = vi.fn()
+  openStatusMenu({ onSyncNow, onDisconnect })
+  click(buttonByText('Sync now'))
+  expect(onSyncNow).toHaveBeenCalled()
+  expect(q('dialog')).toBeNull()
+  openStatusMenu({ onSyncNow, onDisconnect })
+  click(buttonByText('Disconnect Dropbox'))
+  expect(q('dialog').textContent).toContain('Disconnect Dropbox?')
+  click(buttonByText('Disconnect'))
+  await vi.waitFor(() => expect(onDisconnect).toHaveBeenCalled())
+  openStatusMenu({ onSyncNow, onDisconnect })
+  click(buttonByText('Cancel'))
+  expect(q('dialog')).toBeNull()
+})

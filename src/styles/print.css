@@ -1,0 +1,38 @@
+@page { size: letter landscape; margin: 0.4in; }
+
+#print-root { display: none; }
+/* Off-screen at the printable page size so cells can be measured. */
+#print-root.measuring { display: block; position: absolute; left: -99999px; top: 0; width: 10.2in; visibility: hidden; }
+
+#print-root .print-month { display: flex; flex-direction: column; width: 10.2in; height: 7.7in; background: #fff; color: #111;
+  font-family: Inter, system-ui, sans-serif; }
+#print-root .ptitle { margin: 0 0 4px; font: 600 16pt 'Space Grotesk', Inter, sans-serif; flex: none; }
+#print-root .pdows { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#print-root .pdows { flex: none; border-top: 1px solid #111; border-left: 1px solid #111; }
+#print-root .dow { font-size: 8pt; font-weight: 600; padding: 2px 4px; border-right: 1px solid #111; border-bottom: 1px solid #111; }
+#print-root .pgrid { flex: 1; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid #111; }
+#print-root .pweek { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: 9pt;
+  break-inside: avoid; page-break-inside: avoid; }
+#print-root .pday { padding: 2px 3px; overflow: hidden; display: flex; flex-direction: column; gap: 2px;
+  border-right: 1px solid #111; border-bottom: 1px solid #111; }
+#print-root .pday.outside { background: #f1f1f1; color: #888; }
+#print-root .dh { font-weight: 600; font-size: 1em; }
+#print-root .evl { font-size: 0.9em; background: none; color: #111; border: 0; border-radius: 0; padding: 0; font-weight: 500; }
+#print-root .chip { flex: none; font-size: 1em; line-height: 1.2; padding: 1px 2px; border-radius: 0; background: none; color: #111;
+  border-top: 1px solid #ccc; }
+#print-root .chip .row { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0; }
+#print-root .chip .chk { display: none; }
+#print-root .chip .hrs { color: #111; font-size: 0.9em; }
+#print-root .chip b { display: block; font-size: 1em; font-weight: 600; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+#print-root .chip .pill { font-size: 0.85em; padding: 1px 5px; border-radius: 999px; background: var(--c); color: #111;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+#print-root .chip.done { opacity: 0.5; }
+#print-root .chip.done b { text-decoration: line-through; }
+
+@media print {
+  html, body { background: #fff; height: auto; overflow: visible; }
+  #root { display: none !important; }
+  #print-root { display: block; }
+  #print-root .print-month { width: auto; height: 7.7in; }
+  #print-root.multipage .print-month { height: auto; }
+}

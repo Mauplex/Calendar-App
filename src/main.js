@@ -1,0 +1,346 @@
+import { openLocalDb } from './storage/localDb.js'
+import { createStore, emptyDoc, effectivePlanned } from './model/store.js'
+import { formValuesFor, saveEventEdit, deleteEventEdit } from './model/eventEdits.js'
+import { openTodoForm, openEventForm, openStatusMenu } from './ui/forms.js'
+import { showToast } from './ui/toast.js'
+import { todayKey, addDays, parseKey } from './lib/dates.js'
+import { renderLayout, setStatus, layoutModeFrom, PHONE_MEDIA_QUERIES } from './ui/layout.js'
+import { defaultNewItemDay } from './ui/defaults.js'
+import { createSyncEngine, STATUS_LABELS, SHORT_STATUS_LABELS } from './sync/syncEngine.js'
+import { handleRedirect, startSignIn } from './sync/dropboxAuth.js'
+import { renderMonthPc } from './ui/monthPc.js'
+import { renderMonthPhone } from './ui/monthPhone.js'
+import { renderDayView } from './ui/dayView.js'
+import { isDragging, afterDrag } from './ui/drag.js'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/space-grotesk/500.css'
+import '@fontsource/space-grotesk/600.css'
+import './styles/theme.css'
+import './styles/print.css'
+import './styles/phone.css'
+import { printMonth } from './print/printMonth.js'
+import { registerSW } from 'virtual:pwa-register'
+import { createUpdateApplier } from './appUpdate.js'
+
+const SAVE_DEBOUNCE_MS = 300
+const DAY_CHECK_MS = 60_000
+
+let store = null
+let shownDay = null
+
+const MONTH_TITLES = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December']
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// 'phone' on narrow screens and phones in landscape (re-rendered when that changes).
+const mediaQuery = typeof matchMedia === 'function' ? (q) => matchMedia(q) : undefined
+const layoutMode = () => layoutModeFrom(mediaQuery)
+
+// The phone month keeps its scroll position across re-renders, except after changing month.
+let resetMonthScroll = false
+
+// Sync/save status shown in the toolbar. saveFailed (local IndexedDB write failed) wins.
+let syncStatus = ''
+let saveFailed = false
+let onConnect = () => {}
+let onSyncNow = () => {}
+let onDisconnect = () => {}
+const shownStatus = () => (saveFailed ? 'save-error' : syncStatus)
+const statusLabel = () => STATUS_LABELS[shownStatus()] ?? ''
+const statusShort = () => SHORT_STATUS_LABELS[shownStatus()] ?? ''
+// Not connected: sign in. Connected (synced, offline, error): a menu with Sync now and Disconnect.
+const statusClick = () => {
+  const s = shownStatus()
+  if (['not-connected', 'reconnect'].includes(s)) return () => onConnect()
+  if (['synced', 'offline', 'error'].includes(s)) {
+    return () => openStatusMenu({ onSyncNow: () => onSyncNow(), onDisconnect: () => onDisconnect() })
+  }
+  return undefined
+}
+function refreshStatus() {
+  const root = document.getElementById('root')
+  if (root) setStatus(root, statusLabel(), statusClick(), statusShort())
+}
+
+// App state. view is 'month' or 'day'; dayKey is the day shown in the day view.
+const state = { view: 'month', year: 0, month0: 0, selectedDay: null, dayKey: null }
+
+// selectedDay is the day highlighted in the phone month (defaults to today).
+const defaultDay = () => defaultNewItemDay({ ...state, mode: layoutMode(), today: todayKey() })
+
+function addTodoFlow() {
+  openTodoForm({ defaultDay: defaultDay(), onSave: (fields) => store.addTodo(fields) })
+}
+
+const TODO_GONE = 'This to-do was deleted on another device.'
+const EVENT_GONE = 'This event was deleted on another device.'
+const todoIsLive = (id) => !!store.getDoc().todos[id] && !store.getDoc().todos[id].deleted
+
+function editTodoFlow(id) {
+  if (!todoIsLive(id)) return
+  const todo = store.getDoc().todos[id]
+  const today = todayKey()
+  openTodoForm({
+    todo: { ...todo, planned: effectivePlanned(todo, today) },
+    defaultDay: defaultDay(),
+    // A sync may have deleted it while the form was open (the form is already closed here).
+    onSave: (fields) => {
+      if (todoIsLive(id)) store.updateTodo(id, fields, todayKey())
+      else showToast(TODO_GONE)
+    },
+    onDelete: () => store.deleteTodo(id),
+  })
+}
+
+function addEventFlow() {
+  const day = defaultDay()
+  openEventForm({
+    defaultDay: day,
+    onSave: (fields, scope) => saveEventEdit(store, null, fields, scope, day, Date.now()),
+    onDelete: () => {},
+  })
+}
+
+// Edit an existing event occurrence (opened from the day view). The form starts from that
+// day's values, so a day that already has its own changes keeps them.
+function editEventFlow(event, occurrenceDate) {
+  openEventForm({
+    event: formValuesFor(store.getDoc(), event, occurrenceDate),
+    occurrenceDate,
+    defaultDay: occurrenceDate,
+    onSave: (fields, scope) => {
+      if (!saveEventEdit(store, event, fields, scope, occurrenceDate, Date.now())) showToast(EVENT_GONE)
+    },
+    onDelete: (scope) => {
+      if (!deleteEventEdit(store, event, scope, occurrenceDate, Date.now())) showToast(EVENT_GONE)
+    },
+  })
+}
+
+function showMonth(year, month0) {
+  const d = new Date(year, month0, 1)
+  state.year = d.getFullYear()
+  state.month0 = d.getMonth()
+  resetMonthScroll = true
+  // On the phone, keep the selected day inside the month shown: today, else the 1st.
+  const prefix = `${state.year}-${String(state.month0 + 1).padStart(2, '0')}`
+  if (layoutMode() === 'phone' && !state.selectedDay?.startsWith(prefix)) {
+    const today = todayKey()
+    state.selectedDay = today.startsWith(prefix) ? today : `${prefix}-01`
+  }
+  render()
+}
+
+function dayTitle(key) {
+  const d = parseKey(key)
+  return `${DAY_NAMES[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`
+}
+
+function openDay(key) {
+  state.view = 'day'
+  state.dayKey = key
+  state.selectedDay = key
+  render()
+}
+
+function showMonthOf(key) {
+  state.view = 'month'
+  state.selectedDay = key
+  showMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1)
+}
+
+const toggleDone = (id) => {
+  const todo = store.getDoc().todos[id]
+  if (todo) store.updateTodo(id, { done: !todo.done }, todayKey())
+}
+
+function renderDay(today) {
+  const root = document.getElementById('root')
+  const mode = layoutMode()
+  const scrollTop = root.querySelector('.tlwrap')?.scrollTop
+  const day = state.dayKey
+  const content = renderLayout(root, {
+    mode,
+    title: dayTitle(day),
+    onBack: () => showMonthOf(day),
+    onPrev: () => openDay(addDays(day, -1)),
+    onNext: () => openDay(addDays(day, 1)),
+    onToday: () => openDay(today),
+    onAddTodo: addTodoFlow,
+    onAddEvent: addEventFlow,
+    status: statusLabel(),
+    statusShort: statusShort(),
+    onStatusClick: statusClick(),
+  })
+  renderDayView(content, {
+    store,
+    dayKey: day,
+    today,
+    mode,
+    ...(scrollTop === undefined ? {} : { scrollTop }),
+    onEditTodo: editTodoFlow,
+    onEditEvent: (eventId, date) => {
+      const event = store.getDoc().events[eventId]
+      if (event && !event.deleted) editEventFlow(event, date)
+    },
+    onToggleDone: toggleDone,
+  })
+}
+
+// A store change or sync during a drag would replace the dragged element: wait for the drag to end.
+let renderDeferred = false
+function render() {
+  if (isDragging()) {
+    if (!renderDeferred) {
+      renderDeferred = true
+      afterDrag(() => { renderDeferred = false; render() })
+    }
+    return
+  }
+  const today = todayKey()
+  shownDay = today
+  if (state.view === 'day') {
+    renderDay(today)
+    return
+  }
+  const mode = layoutMode()
+  const phone = mode === 'phone'
+  const root = document.getElementById('root')
+  const prevScroll = resetMonthScroll ? 0 : root.querySelector('.month-phone') ? root.querySelector('.content').scrollTop : 0
+  resetMonthScroll = false
+  const content = renderLayout(root, {
+    mode,
+    title: `${MONTH_TITLES[state.month0]} ${state.year}`,
+    onPrev: () => showMonth(state.year, state.month0 - 1),
+    onNext: () => showMonth(state.year, state.month0 + 1),
+    onToday: () => {
+      state.selectedDay = today
+      showMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1)
+    },
+    onAddTodo: addTodoFlow,
+    onAddEvent: addEventFlow,
+    ...(phone ? {} : { onPrint: () => printMonth(store, state.year, state.month0, today) }),
+    status: statusLabel(),
+    statusShort: statusShort(),
+    onStatusClick: statusClick(),
+  })
+  if (phone) {
+    renderMonthPhone(content, {
+      store,
+      year: state.year,
+      month0: state.month0,
+      today,
+      selectedDay: state.selectedDay,
+      onSelect: (key) => { state.selectedDay = key; render() },
+      onOpenDay: openDay,
+      onEditTodo: editTodoFlow,
+      onToggleDone: toggleDone,
+      onSwipe: (n) => showMonth(state.year, state.month0 + n),
+    })
+    content.scrollTop = prevScroll
+    return
+  }
+  renderMonthPc(content, {
+    store,
+    year: state.year,
+    month0: state.month0,
+    today,
+    onOpenDay: openDay,
+    onEditTodo: editTodoFlow,
+    onMoveTodo: (id, dayKey) => store.updateTodo(id, { planned: dayKey, start: null }, todayKey()),
+    onToggleDone: toggleDone,
+  })
+}
+
+function checkDayChange() {
+  if (todayKey() !== shownDay) render()
+}
+
+async function boot() {
+  const db = await openLocalDb()
+  // Finish a Dropbox sign-in redirect before the sync engine looks for a token.
+  try { await handleRedirect(db) } catch (err) { console.error('Dropbox sign-in failed', err) }
+  store = createStore((await db.loadDoc()) ?? emptyDoc())
+
+  let timer = null
+  let lastSave = Promise.resolve(true)
+  // Resolves to whether the save worked.
+  const save = () => {
+    clearTimeout(timer)
+    timer = null
+    lastSave = db.saveDoc(store.getDoc()).then(
+      () => {
+        if (saveFailed) { saveFailed = false; refreshStatus() }
+        return true
+      },
+      (err) => {
+        console.error('Saving to local storage failed', err)
+        saveFailed = true
+        refreshStatus()
+        return false
+      },
+    )
+    return lastSave
+  }
+  store.subscribe(() => {
+    clearTimeout(timer)
+    timer = setTimeout(save, SAVE_DEBOUNCE_MS)
+  })
+  // Saves now if a save is waiting; resolves once the latest save is done.
+  const flush = () => (timer !== null ? save() : lastSave)
+  flushSave = flush
+  window.addEventListener('pagehide', flush)
+  store.subscribe(render)
+
+  const t0 = todayKey()
+  state.year = Number(t0.slice(0, 4))
+  state.month0 = Number(t0.slice(5, 7)) - 1
+  state.selectedDay = t0
+  for (const q of PHONE_MEDIA_QUERIES) mediaQuery?.(q).addEventListener('change', render)
+  render()
+  setInterval(checkDayChange, DAY_CHECK_MS)
+
+  const engine = createSyncEngine({
+    store,
+    db,
+    onStatus: (s) => { syncStatus = s; refreshStatus() },
+  })
+  onConnect = async () => {
+    try {
+      if (await startSignIn(db)) await engine.syncNow()
+    } catch (err) {
+      console.error('Dropbox sign-in failed', err)
+    }
+  }
+  onSyncNow = () => engine.syncNow()
+  onDisconnect = () => engine.disconnect().catch((err) => console.error('Disconnecting Dropbox failed', err))
+  engine.start()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush()
+    else checkDayChange()
+  })
+}
+
+// Before boot finishes there is nothing to save.
+let flushSave = () => Promise.resolve(true)
+
+// Precache the app shell so it opens offline. A new version is applied by a reload only
+// when it can't interrupt anything (see appUpdate.js).
+const updates = createUpdateApplier({
+  applyUpdate: () => updateSW(true),
+  flush: () => flushSave(),
+  isDragging,
+})
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh: () => updates.onNeedRefresh(),
+})
+
+boot().catch((err) => {
+  console.error('Boot failed', err)
+  document.getElementById('root').textContent = "Couldn't open local storage"
+})
