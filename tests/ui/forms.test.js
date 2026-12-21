@@ -223,3 +223,23 @@ test('status menu: Sync now, and Disconnect Dropbox after a confirm', async () =
   click(buttonByText('Cancel'))
   expect(q('dialog')).toBeNull()
 })
+
+import { openAppearanceSheet } from '../../src/ui/forms.js'
+test('appearance sheet: two switches, picks apply at once, Done closes', () => {
+  const picks = []
+  openAppearanceSheet({ appearance: { color: 'midnight', skin: 'cards' }, onChange: (a) => picks.push(a) })
+  const dlg = document.querySelector('dialog.sheet')
+  expect(dlg.querySelector('h2').textContent).toBe('Appearance')
+  const colors = [...dlg.querySelectorAll('[data-color]')]
+  const skins = [...dlg.querySelectorAll('[data-skin]')]
+  expect(colors.map((b) => b.textContent)).toEqual(['Midnight', 'Paper', 'Ocean'])
+  expect(skins.map((b) => b.textContent)).toEqual(['Cards', 'Classic grid', 'Minimal'])
+  expect(colors.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+  colors[1].click()
+  skins[2].click()
+  expect(picks).toEqual([{ color: 'paper', skin: 'cards' }, { color: 'paper', skin: 'minimal' }])
+  expect(colors.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
+  expect(skins.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
+  dlg.querySelector('[data-act="done"]').click()
+  expect(document.querySelector('dialog.sheet')).toBeNull()
+})

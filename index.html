@@ -5,7 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#15181c" />
+    <meta name="theme-color" content="#12161a" />
+    <script>
+      // Apply the saved color scheme and skin before the first paint (see src/ui/appearance.js).
+      try {
+        var a = JSON.parse(localStorage.getItem('calendar.appearance') || 'null') || {}
+        var tc = { midnight: '#12161a', paper: '#f4f1ea', ocean: '#0a1a24' }
+        var c = ['midnight', 'paper', 'ocean'].indexOf(a.color) >= 0 ? a.color : 'midnight'
+        var k = ['cards', 'classic', 'minimal'].indexOf(a.skin) >= 0 ? a.skin : 'cards'
+        document.documentElement.setAttribute('data-color', c)
+        document.documentElement.setAttribute('data-skin', k)
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', tc[c])
+      } catch (e) {}
+    </script>
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Calendar</title>
   </head>

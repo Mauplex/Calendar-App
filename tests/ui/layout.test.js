@@ -97,3 +97,18 @@ test('without onPrev the prev/today/next buttons are left out (To-dos tab)', () 
     expect(root.querySelector('.seg [data-view="todos"]').getAttribute('aria-pressed')).toBe('true')
   }
 })
+
+test('gear button opens Appearance on PC and phone, only when onAppearance is given', () => {
+  for (const mode of ['pc', 'phone']) {
+    const root = document.createElement('div')
+    let opened = 0
+    renderLayout(root, { mode, title: 'December 2026', onAddTodo() {}, onAddEvent() {}, onAppearance: () => opened++ })
+    const gear = root.querySelector('.top .btn.gear')
+    expect(gear.getAttribute('aria-label')).toBe('Appearance')
+    gear.click()
+    expect(opened).toBe(1)
+    const plain = document.createElement('div')
+    renderLayout(plain, { mode, title: 'T', onAddTodo() {}, onAddEvent() {} })
+    expect(plain.querySelector('.gear')).toBeNull()
+  }
+})

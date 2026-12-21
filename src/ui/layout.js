@@ -9,6 +9,11 @@ export function layoutModeFrom(matchMediaFn) {
   return PHONE_MEDIA_QUERIES.some((q) => matchMediaFn(q).matches) ? 'phone' : 'pc'
 }
 
+const GEAR_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/>' +
+  '<path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+
 function statusElement(text, fullLabel, onClick) {
   const el = document.createElement(onClick ? 'button' : 'span')
   el.className = 'status'
@@ -34,7 +39,7 @@ export function renderLayout(
   root,
   {
     mode, title, onPrev, onNext, onToday, onAddTodo, onAddEvent, onPrint, onBack,
-    status = '', statusShort, onStatusClick, view = 'month', onView,
+    status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance,
   },
 ) {
   const phone = mode === 'phone'
@@ -57,6 +62,10 @@ export function renderLayout(
     ? `<span class="seg" role="group" aria-label="View">` +
       segBtn('month', 'Calendar', view !== 'todos') + segBtn('todos', 'To-dos', view === 'todos') + `</span>`
     : ''
+  // Gear: opens the Appearance sheet (color scheme and skin).
+  const gear = onAppearance
+    ? `<button type="button" class="btn gear" data-act="appearance" aria-label="Appearance" title="Appearance">${GEAR_SVG}</button>`
+    : ''
   const ym = /^(.*\S)\s+(\d{4})$/.exec(title)
   const titleHtml = ym
     ? `<strong class="title">${escapeHtml(ym[1])} <span class="yr">${ym[2]}</span></strong>`
@@ -64,19 +73,19 @@ export function renderLayout(
 
   // Phone: title and status on top, every button in a bottom bar (no Print).
   root.innerHTML = phone
-    ? `<div class="app phone"><header class="top">${back}${titleHtml}${statusHtml}${seg}</header>` +
+    ? `<div class="app phone"><header class="top">${back}${titleHtml}${statusHtml}${gear}${seg}</header>` +
       `<main class="content"></main><nav class="bottom${onPrev ? '' : ' two'}">${navButtons}</nav></div>`
     : `<div class="app ${mode}">` +
       `<header class="top"><span class="lhs">${seg}${back}${titleHtml}</span>` +
       `<span class="bar">${statusHtml}${navButtons}` +
       (onPrint ? `<button class="btn" data-act="print">Print month</button>` : '') +
-      `</span></header><main class="content"></main></div>`
+      `${gear}</span></header><main class="content"></main></div>`
 
   setStatus(root, status, onStatusClick, statusShort)
 
   const actions = {
     prev: onPrev, next: onNext, today: onToday,
-    todo: onAddTodo, event: onAddEvent, print: onPrint, back: onBack,
+    todo: onAddTodo, event: onAddEvent, print: onPrint, back: onBack, appearance: onAppearance,
   }
   root.querySelector('.app').addEventListener('click', (e) => {
     const segBtn = e.target.closest('.top .seg [data-view]')

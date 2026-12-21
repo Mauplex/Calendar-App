@@ -1,4 +1,5 @@
 import { escapeHtml } from './chip.js'
+import { COLORS, SKINS, COLOR_LABELS, SKIN_LABELS, normalizeAppearance } from './appearance.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -72,6 +73,38 @@ export function openStatusMenu({ onSyncNow, onDisconnect }) {
     else if (act === 'disconnect' &&
       await confirmDialog('Disconnect Dropbox? Your data stays on this device.', 'Disconnect')) onDisconnect()
   })
+}
+
+// Appearance sheet: Colors and Layout, each a three-way switch that applies at once.
+// onChange({ color, skin }) is called on every pick.
+export function openAppearanceSheet({ appearance, onChange }) {
+  let current = normalizeAppearance(appearance)
+  const seg = (kind, label, ids, labels) =>
+    `<div class="ap-row"><span class="ap-label" id="ap-${kind}">${label}</span>` +
+    `<div class="ap-seg" role="group" aria-labelledby="ap-${kind}">` +
+    ids.map((id) => `<button type="button" class="ap-btn" data-${kind}="${id}" ` +
+      `aria-pressed="${current[kind] === id}">${escapeHtml(labels[id])}</button>`).join('') +
+    `</div></div>`
+  const { dlg, close } = openDialog(
+    `<form method="dialog" class="sheet-form"><h2>Appearance</h2>` +
+    seg('color', 'Colors', COLORS, COLOR_LABELS) + seg('skin', 'Layout', SKINS, SKIN_LABELS) +
+    `<div class="sheet-actions"><button type="button" class="btn big primary" data-act="done">Done</button></div></form>`,
+    { dismissOnOutsideTap: true },
+  )
+  dlg.addEventListener('click', (e) => {
+    const b = e.target.closest('.ap-btn')
+    if (b) {
+      const kind = b.dataset.color ? 'color' : 'skin'
+      current = { ...current, [kind]: b.dataset[kind] }
+      for (const other of dlg.querySelectorAll(`.ap-btn[data-${kind}]`)) {
+        other.setAttribute('aria-pressed', String(other === b))
+      }
+      onChange?.(current)
+      return
+    }
+    if (e.target.closest('[data-act="done"]')) close()
+  })
+  return { close }
 }
 
 // Asks "This day only" / "This day and later"; calls onPick('day' | 'later').

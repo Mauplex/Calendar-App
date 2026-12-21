@@ -1,7 +1,8 @@
 import { openLocalDb } from './storage/localDb.js'
 import { createStore, emptyDoc, effectivePlanned } from './model/store.js'
 import { formValuesFor, saveEventEdit, deleteEventEdit } from './model/eventEdits.js'
-import { openTodoForm, openEventForm, openStatusMenu } from './ui/forms.js'
+import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet } from './ui/forms.js'
+import { loadAppearance, saveAppearance, applyAppearance } from './ui/appearance.js'
 import { showToast } from './ui/toast.js'
 import { todayKey, addDays, parseKey } from './lib/dates.js'
 import { renderLayout, setStatus, layoutModeFrom, PHONE_MEDIA_QUERIES } from './ui/layout.js'
@@ -65,6 +66,17 @@ const statusClick = () => {
 function refreshStatus() {
   const root = document.getElementById('root')
   if (root) setStatus(root, statusLabel(), statusClick(), statusShort())
+}
+
+// Color scheme and skin, saved per device. index.html applies the saved value before this
+// script loads; boot applies it again in case that inline script could not run.
+const appStorage = (() => { try { return window.localStorage } catch { return null } })()
+let appearance = loadAppearance(appStorage)
+function openAppearance() {
+  openAppearanceSheet({
+    appearance,
+    onChange: (a) => { appearance = applyAppearance(document, saveAppearance(appStorage, a)) },
+  })
 }
 
 // App state. view is 'month', 'day' or 'todos'; dayKey is the day shown in the day view.
@@ -163,7 +175,7 @@ function setView(view) {
   resetMonthScroll = true
   render()
 }
-const viewOptions = () => ({ view: state.view, onView: setView })
+const viewOptions = () => ({ view: state.view, onView: setView, onAppearance: openAppearance })
 
 const toggleDone = (id) => {
   const todo = store.getDoc().todos[id]
@@ -306,6 +318,7 @@ function checkDayChange() {
 }
 
 async function boot() {
+  appearance = applyAppearance(document, appearance)
   const db = await openLocalDb()
   // Finish a Dropbox sign-in redirect before the sync engine looks for a token.
   try { await handleRedirect(db) } catch (err) { console.error('Dropbox sign-in failed', err) }
