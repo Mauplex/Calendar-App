@@ -338,7 +338,23 @@ const updates = createUpdateApplier({
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh: () => updates.onNeedRefresh(),
+  // Look for a new version whenever the app comes back to the front, not only at launch.
+  onRegisteredSW(_url, reg) {
+    if (!reg) return
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {})
+    })
+  },
 })
+// When another open window switches to the new version, follow it so no window keeps
+// showing the old one.
+if ('serviceWorker' in navigator) {
+  let hadController = !!navigator.serviceWorker.controller
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return }
+    updates.onNeedRefresh(() => { location.reload(); return Promise.resolve() })
+  })
+}
 
 boot().catch((err) => {
   console.error('Boot failed', err)

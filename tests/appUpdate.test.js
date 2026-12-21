@@ -2,7 +2,7 @@ import { createUpdateApplier } from '../src/appUpdate.js'
 
 afterEach(() => { document.body.innerHTML = '' })
 
-function setup({ visibility = 'visible', dragging = false, flushOk = true } = {}) {
+function setup({ visibility = 'visible', dragging = false, flushOk = true, grace = 0, clock = { t: 0 } } = {}) {
   const doc = Object.assign(new EventTarget(), {
     visibilityState: visibility,
     querySelector: (sel) => document.querySelector(sel),
@@ -11,6 +11,8 @@ function setup({ visibility = 'visible', dragging = false, flushOk = true } = {}
   const state = { dragging }
   const applier = createUpdateApplier({
     doc,
+    now: () => clock.t,
+    startupGraceMs: grace,
     isDragging: () => state.dragging,
     flush: async () => { calls.push('flush'); return flushOk },
     applyUpdate: () => { calls.push('reload') },
@@ -78,4 +80,33 @@ test('nothing happens on visibility changes before an update is ready', async ()
   setVisibility('hidden')
   await settle()
   expect(calls).toEqual([])
+})
+
+test('an update found right after launch applies at once, even while visible', async () => {
+  const { applier, calls } = setup({ grace: 8000 })
+  applier.onNeedRefresh()
+  await settle()
+  expect(calls).toEqual(['flush', 'reload'])
+})
+
+test('after the launch window a visible page waits, and an open form still blocks it', async () => {
+  const clock = { t: 0 }
+  const { applier, calls } = setup({ grace: 8000, clock })
+  document.body.innerHTML = '<dialog open></dialog>'
+  applier.onNeedRefresh()
+  await settle()
+  expect(calls).toEqual([])
+  document.body.innerHTML = ''
+  clock.t = 9000
+  applier.onNeedRefresh()
+  await settle()
+  expect(calls).toEqual([])
+})
+
+test('another window switching versions makes this one reload using the given function', async () => {
+  const { applier, calls, setVisibility } = setup()
+  applier.onNeedRefresh(() => { calls.push('follow') })
+  setVisibility('hidden')
+  await settle()
+  expect(calls).toEqual(['flush', 'follow'])
 })
