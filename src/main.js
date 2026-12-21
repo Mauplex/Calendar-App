@@ -11,6 +11,7 @@ import { handleRedirect, startSignIn } from './sync/dropboxAuth.js'
 import { renderMonthPc } from './ui/monthPc.js'
 import { renderMonthPhone } from './ui/monthPhone.js'
 import { renderDayView } from './ui/dayView.js'
+import { renderTodoList } from './ui/todoList.js'
 import { isDragging, afterDrag } from './ui/drag.js'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
@@ -66,7 +67,7 @@ function refreshStatus() {
   if (root) setStatus(root, statusLabel(), statusClick(), statusShort())
 }
 
-// App state. view is 'month' or 'day'; dayKey is the day shown in the day view.
+// App state. view is 'month', 'day' or 'todos'; dayKey is the day shown in the day view.
 const state = { view: 'month', year: 0, month0: 0, selectedDay: null, dayKey: null }
 
 // selectedDay is the day highlighted in the phone month (defaults to today).
@@ -153,6 +154,17 @@ function showMonthOf(key) {
   showMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1)
 }
 
+// Calendar | To-dos switch in the header.
+// From the day view, Calendar goes back to that day's month.
+function setView(view) {
+  if (view === state.view) return
+  if (view === 'month' && state.view === 'day') { showMonthOf(state.dayKey); return }
+  state.view = view
+  resetMonthScroll = true
+  render()
+}
+const viewOptions = () => ({ view: state.view, onView: setView })
+
 const toggleDone = (id) => {
   const todo = store.getDoc().todos[id]
   if (todo) store.updateTodo(id, { done: !todo.done }, todayKey())
@@ -166,6 +178,7 @@ function renderDay(today) {
   const content = renderLayout(root, {
     mode,
     title: dayTitle(day),
+    ...viewOptions(),
     onBack: () => showMonthOf(day),
     onPrev: () => openDay(addDays(day, -1)),
     onNext: () => openDay(addDays(day, 1)),
@@ -191,6 +204,33 @@ function renderDay(today) {
   })
 }
 
+// To-dos tab. Keeps its scroll position across re-renders (store changes, syncs).
+function renderTodos(today) {
+  const root = document.getElementById('root')
+  const mode = layoutMode()
+  const prevScroll = root.querySelector('.todo-list') ? root.querySelector('.content').scrollTop : 0
+  const content = renderLayout(root, {
+    mode,
+    title: 'To-dos',
+    ...viewOptions(),
+    onAddTodo: addTodoFlow,
+    onAddEvent: addEventFlow,
+    status: statusLabel(),
+    statusShort: statusShort(),
+    onStatusClick: statusClick(),
+  })
+  renderTodoList(content, {
+    store,
+    today,
+    mode,
+    onEditTodo: editTodoFlow,
+    onToggleDone: toggleDone,
+    onOpenDay: openDay,
+    onAddTodo: addTodoFlow,
+  })
+  content.scrollTop = prevScroll
+}
+
 // A store change or sync during a drag would replace the dragged element: wait for the drag to end.
 let renderDeferred = false
 function render() {
@@ -207,6 +247,10 @@ function render() {
     renderDay(today)
     return
   }
+  if (state.view === 'todos') {
+    renderTodos(today)
+    return
+  }
   const mode = layoutMode()
   const phone = mode === 'phone'
   const root = document.getElementById('root')
@@ -215,6 +259,7 @@ function render() {
   const content = renderLayout(root, {
     mode,
     title: `${MONTH_TITLES[state.month0]} ${state.year}`,
+    ...viewOptions(),
     onPrev: () => showMonth(state.year, state.month0 - 1),
     onNext: () => showMonth(state.year, state.month0 + 1),
     onToday: () => {

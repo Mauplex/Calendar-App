@@ -1,0 +1,119 @@
+import { addDays, formatDue, formatDuration, parseKey } from '../lib/dates.js'
+import { effectivePlanned } from '../model/store.js'
+import { urgency } from '../model/urgency.js'
+import { escapeHtml } from './chip.js'
+
+const DONE_SHOWN = 50
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const GROUPS = [
+  ['overdue', 'Overdue'],
+  ['today', 'Today'],
+  ['tomorrow', 'Tomorrow'],
+  ['week', 'This week'],
+  ['later', 'Later'],
+  ['done', 'Done'],
+]
+
+function groupKey(todo, today) {
+  if (todo.done) return 'done'
+  if (todo.due < today) return 'overdue'
+  if (todo.due === today) return 'today'
+  if (todo.due === addDays(today, 1)) return 'tomorrow'
+  if (todo.due <= addDays(today, 8)) return 'week'
+  return 'later'
+}
+
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
+// Non-deleted to-dos grouped by DUE date: [{ key, title, items, count, hours }].
+// Empty groups are left out. Done lists the most recently due first and at most 50 items
+// (count and hours still cover all of them).
+export function groupTodos(todos, today) {
+  const buckets = Object.fromEntries(GROUPS.map(([k]) => [k, []]))
+  for (const todo of Object.values(todos)) {
+    if (!todo.deleted) buckets[groupKey(todo, today)].push(todo)
+  }
+  const byPlannedThenName = (a, b) =>
+    cmp(effectivePlanned(a, today), effectivePlanned(b, today)) || a.name.localeCompare(b.name)
+  return GROUPS.filter(([k]) => buckets[k].length).map(([key, title]) => {
+    const all = buckets[key].sort((a, b) =>
+      (key === 'done' ? cmp(b.due, a.due) : cmp(a.due, b.due)) || byPlannedThenName(a, b))
+    return {
+      key,
+      title,
+      items: key === 'done' ? all.slice(0, DONE_SHOWN) : all,
+      count: all.length,
+      hours: all.reduce((sum, t) => sum + t.hours, 0),
+    }
+  })
+}
+
+function plannedLabel(key, today) {
+  const d = parseKey(key)
+  const sameMonth = key.slice(0, 7) === today.slice(0, 7)
+  return `${DAY_NAMES[d.getDay()]} ${sameMonth ? '' : `${MON[d.getMonth()]} `}${d.getDate()}`
+}
+
+function rowHtml(todo, today) {
+  const u = urgency(todo.due, today, todo.done)
+  const due = u.overdue ? 'Overdue' : formatDue(todo.due, today)
+  const planned = effectivePlanned(todo, today)
+  return (
+    `<li class="trow chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}">` +
+    `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
+    `<div class="tmain"><b>${escapeHtml(todo.name)}</b>` +
+    `<div class="tmeta"><span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span>` +
+    `<span class="pill" style="--c:${u.color}">${escapeHtml(due)}</span>` +
+    `<button type="button" class="planned" data-day="${planned}">Planned ${plannedLabel(planned, today)}</button>` +
+    `</div></div></li>`
+  )
+}
+
+function groupHtml(g, today, doneOpen) {
+  const head = `${escapeHtml(g.title)} · ${g.count} · ${escapeHtml(formatDuration(g.hours))}`
+  const list = `<ul class="tlist">${g.items.map((t) => rowHtml(t, today)).join('')}</ul>`
+  if (g.key === 'done') {
+    const more = g.count > g.items.length
+      ? `<p class="tmore">Showing the ${g.items.length} most recent of ${g.count}.</p>` : ''
+    return (
+      `<section class="tgroup done-group">` +
+      `<button type="button" class="tgh ttoggle" aria-expanded="${doneOpen}">` +
+      `<span class="caret">${doneOpen ? '▾' : '▸'}</span> Done (${g.count})</button>` +
+      (doneOpen ? list + more : '') + `</section>`
+    )
+  }
+  return `<section class="tgroup g-${g.key}"><h2 class="tgh">${head}</h2>${list}</section>`
+}
+
+// The Done group starts collapsed; its open state lasts across re-renders.
+let doneOpen = false
+
+// To-dos tab: every to-do grouped by due date.
+export function renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo }) {
+  const groups = groupTodos(store.getDoc().todos, today)
+  const body = groups.length
+    ? groups.map((g) => groupHtml(g, today, doneOpen)).join('')
+    : `<div class="tempty"><p>Nothing to do. Add a to-do to get started.</p>` +
+      `<button type="button" class="btn primary" data-act="add-todo">+ To-do</button></div>`
+  root.innerHTML = `<div class="todo-list ${mode === 'phone' ? 'phone' : 'pc'}">${body}</div>`
+
+  root.querySelector('.todo-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="add-todo"]')) { onAddTodo?.(); return }
+    if (e.target.closest('.ttoggle')) {
+      doneOpen = !doneOpen
+      renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo })
+      return
+    }
+    const row = e.target.closest('.trow')
+    if (!row) return
+    if (e.target.closest('.chk')) { onToggleDone?.(row.dataset.id); return }
+    const planned = e.target.closest('.planned')
+    if (planned) { onOpenDay?.(planned.dataset.day); return }
+    onEditTodo?.(row.dataset.id)
+  })
+}
+
+// For tests.
+export function resetTodoListState() { doneOpen = false }

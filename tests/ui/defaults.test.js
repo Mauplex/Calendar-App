@@ -21,3 +21,9 @@ test('day view: the day being shown, on PC and phone', () => {
     expect(defaultNewItemDay({ ...base, mode, view: 'day', dayKey: '2027-03-04' })).toBe('2027-03-04')
   }
 })
+
+test('To-dos tab: today, on PC and phone', () => {
+  for (const mode of ['pc', 'phone']) {
+    expect(defaultNewItemDay({ ...base, view: 'todos', mode, month0: 0, year: 2027 })).toBe('2026-12-20')
+  }
+})

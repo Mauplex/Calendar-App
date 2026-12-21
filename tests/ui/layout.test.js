@@ -72,3 +72,28 @@ test('layout mode is phone on a narrow screen or a phone in landscape', () => {
   expect(layoutModeFrom(mm([]))).toBe('pc')
   expect(layoutModeFrom(undefined)).toBe('pc')
 })
+
+test('view switch: Calendar | To-dos, pressed state follows the view, clicks call onView', () => {
+  for (const mode of ['pc', 'phone']) {
+    const root = document.createElement('div')
+    const calls = []
+    renderLayout(root, { mode, title: 'December 2026', view: 'day', onView: (v) => calls.push(v),
+      onPrev() {}, onNext() {}, onToday() {}, onAddTodo() {}, onAddEvent() {} })
+    const seg = [...root.querySelectorAll('.top .seg button')]
+    expect(seg.map((b) => b.textContent)).toEqual(['Calendar', 'To-dos'])
+    expect(seg.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+    seg[1].click()
+    seg[0].click()
+    expect(calls).toEqual(['todos', 'month'])
+  }
+})
+
+test('without onPrev the prev/today/next buttons are left out (To-dos tab)', () => {
+  for (const mode of ['pc', 'phone']) {
+    const root = document.createElement('div')
+    renderLayout(root, { mode, title: 'To-dos', view: 'todos', onView() {}, onAddTodo() {}, onAddEvent() {} })
+    const acts = [...root.querySelectorAll('.top [data-act], .bottom [data-act]')].map((b) => b.dataset.act)
+    expect(acts).toEqual(['todo', 'event'])
+    expect(root.querySelector('.seg [data-view="todos"]').getAttribute('aria-pressed')).toBe('true')
+  }
+})

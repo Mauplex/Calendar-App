@@ -86,3 +86,12 @@
   .pcell.today.holiday .num::after { bottom: -3px; }
   .sel-hol { margin-top: -4px; font-size: 13px; font-weight: 600; color: var(--hc); }
 }
+
+/* Phone: the Calendar | To-dos switch gets its own full-width row in the header. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .app.phone .top { flex-wrap: wrap; row-gap: 8px; }
+  .app.phone .seg { order: 10; flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .app.phone .seg-btn { min-height: 44px; font-size: 15px; }
+  .bottom.two { grid-template-columns: 1fr 1fr; }
+  .todo-list.phone { padding: 16px calc(env(safe-area-inset-right) + 12px) 24px calc(env(safe-area-inset-left) + 12px); }
+}
