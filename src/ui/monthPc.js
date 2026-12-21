@@ -1,3 +1,4 @@
+import { formatDuration } from '../lib/dates.js'
 import { monthGrid, formatRange } from '../lib/dates.js'
 import { occurrencesOn } from '../model/recurrence.js'
 import { chipHtml, escapeHtml } from './chip.js'
@@ -22,7 +23,7 @@ function cellHtml(key, store, today) {
   return (
     `<div class="day${cls}" data-day="${key}">` +
     `<div class="dh"><span class="num">${dayLabel(key)}</span>` +
-    `${total > 0 ? `<span class="tot">${total}h</span>` : ''}</div>` +
+    `${total > 0 ? `<span class="tot">${formatDuration(total)}</span>` : ''}</div>` +
     `${events}${chips}</div>`
   )
 }

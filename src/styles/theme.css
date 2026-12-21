@@ -162,3 +162,9 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
   .blk.td:hover { border-color: #6b9bff; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+/* Bigger month title, lighter year; duration dropdowns */
+.app:not(.phone) .top .title { font-size: 32px; line-height: 1.1; letter-spacing: -0.01em; }
+.top .title .yr { color: var(--mute); font-weight: 500; }
+.sheet-form .dur { display: flex; flex-direction: column; gap: 4px; }
+.sheet-form .dur-label { font-size: 13px; color: #9aa4ad; }

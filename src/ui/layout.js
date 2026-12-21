@@ -43,7 +43,10 @@ export function renderLayout(
     `<button class="btn" data-act="event">+ Event</button>`
   const back = onBack ? `<button class="btn" data-act="back">‹ Month</button>` : ''
   const statusHtml = '<span class="status"></span>'
-  const titleHtml = `<strong class="title">${escapeHtml(title)}</strong>`
+  const ym = /^(.*\S)\s+(\d{4})$/.exec(title)
+  const titleHtml = ym
+    ? `<strong class="title">${escapeHtml(ym[1])} <span class="yr">${ym[2]}</span></strong>`
+    : `<strong class="title">${escapeHtml(title)}</strong>`
 
   // Phone: title and status on top, every button in a bottom bar (no Print).
   root.innerHTML = phone

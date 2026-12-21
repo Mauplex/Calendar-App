@@ -52,7 +52,7 @@ test('today and selected markers', () => {
 test('selected-day list: header, hours, event, 7 chips incl. done', () => {
   const { root } = setup()
   expect(root.querySelector('.sel-head h2').textContent).toBe('Sun, Dec 20')
-  expect(root.querySelector('.sel-head .tot').textContent).toBe('6.5h')
+  expect(root.querySelector('.sel-head .tot').textContent).toBe('6h 30m')
   expect(root.querySelector('.sel .evl').textContent).toBe('Work 9–5')
   expect(root.querySelectorAll('.sel .chip')).toHaveLength(7)
   expect(root.querySelectorAll('.sel .chip.done')).toHaveLength(1)

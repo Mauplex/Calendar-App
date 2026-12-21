@@ -1,3 +1,4 @@
+import { formatDuration } from '../lib/dates.js'
 import { monthGrid, parseKey, formatRange } from '../lib/dates.js'
 import { urgency } from '../model/urgency.js'
 import { occurrencesOn } from '../model/recurrence.js'
@@ -35,7 +36,7 @@ function selectedHtml(store, day, today) {
     .map((o) => `<div class="evl">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`).join('')
   return (
     `<div class="sel-head"><h2>${DAY_NAMES[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}</h2>` +
-    `${total > 0 ? `<span class="tot">${total}h</span>` : ''}` +
+    `${total > 0 ? `<span class="tot">${formatDuration(total)}</span>` : ''}` +
     `<button class="btn" data-act="open-day">Open day</button></div>` +
     `${events}` +
     (todos.length

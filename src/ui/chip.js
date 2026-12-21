@@ -1,3 +1,4 @@
+import { formatDuration } from '../lib/dates.js'
 import { urgency } from '../model/urgency.js'
 import { formatDue } from '../lib/dates.js'
 
@@ -18,7 +19,7 @@ export function chipHtml(todo, viewKey, today) {
     `<div class="chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}">` +
     `<span class="row"><span class="lead">` +
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
-    `<span class="hrs">${escapeHtml(todo.hours)}h</span></span>` +
+    `<span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span></span>` +
     `<span class="pill" style="--c:${u.color}">${escapeHtml(label)}</span></span>` +
     `<b>${escapeHtml(todo.name)}</b></div>`
   )

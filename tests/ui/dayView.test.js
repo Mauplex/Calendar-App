@@ -59,7 +59,7 @@ test('event block, clash class only on to-dos, summary text', () => {
   expect(ev.textContent).toContain('Work')
   expect(ev.classList.contains('clash')).toBe(false)
   expect(root.querySelector(`.blk.td[data-id="${placed.id}"]`).classList.contains('clash')).toBe(false) // 18:00 starts after the event ends at 17:00
-  expect(root.querySelector('.sum').textContent).toBe('Events 8h · To-dos 3.5h (3h placed) · Free after 9 PM')
+  expect(root.querySelector('.sum').textContent).toBe('Events 8h · To-dos 3h 30m (3h placed) · Free after 9 PM')
 })
 
 test('clashing to-do gets clash class', () => {

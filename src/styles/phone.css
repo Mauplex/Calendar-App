@@ -7,7 +7,7 @@
   .app.phone .top { justify-content: flex-start; gap: 10px; flex: none;
     padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 10px calc(env(safe-area-inset-left) + 14px); }
   /* The title keeps priority; the status label shrinks and ellipsizes first. */
-  .app.phone .top .title { flex: 1 1 auto; min-width: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app.phone .top .title { flex: 1 1 auto; min-width: 0; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .app.phone .top .btn { flex: none; min-height: 44px; font-size: 15px; padding: 0 12px; }
   .app.phone .status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     margin: 0; font-size: 12px; }

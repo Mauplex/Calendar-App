@@ -1,3 +1,4 @@
+import { formatDuration } from '../lib/dates.js'
 import { occurrencesOn } from '../model/recurrence.js'
 import { effectiveStart } from '../model/store.js'
 import { formatRange, formatTime, todayKey } from '../lib/dates.js'
@@ -18,7 +19,7 @@ const nowMinutes = () => {
 
 const blockHeight = (minutes) => Math.max(MIN_BLOCK_PX, minutesToPx(minutes, HOUR_PX) - 3)
 
-const hoursText = (h) => `${Number(h.toFixed(2))}h`
+const hoursText = (h) => formatDuration(h)
 
 function summaryText(s) {
   const base = `Events ${hoursText(s.eventHours)} · To-dos ${hoursText(s.todoHours)} (${hoursText(s.placedHours)} placed)`

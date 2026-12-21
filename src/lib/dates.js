@@ -76,3 +76,11 @@ export function formatRange(start, end) {
   const part = (c) => (c.min === 0 ? `${c.h}` : `${c.h}:${pad(c.min)}`)
   return `${part(a)}–${part(b)}`
 }
+
+// 1.75 -> "1h 45m", 0.25 -> "15m", 2 -> "2h"
+export function formatDuration(hours) {
+  const total = Math.round(Number(hours) * 60)
+  const h = Math.floor(total / 60), m = total % 60
+  if (h && m) return `${h}h ${m}m`
+  return h ? `${h}h` : `${m}m`
+}

@@ -90,6 +90,17 @@ function scopeDialog(message, onPick) {
   })
 }
 
+// Two dropdowns: hours (0-12, more if needed) and minutes (0/15/30/45).
+function durationFields(hours) {
+  const total = Math.round(hours * 60)
+  const h = Math.floor(total / 60), m = total % 60
+  const maxH = Math.max(12, h)
+  const hOpts = Array.from({ length: maxH + 1 }, (_, i) => `<option value="${i}"${i === h ? ' selected' : ''}>${i} h</option>`).join('')
+  const mOpts = [0, 15, 30, 45].map((v) => `<option value="${v}"${v === m ? ' selected' : ''}>${v} min</option>`).join('')
+  return `<div class="dur"><span class="dur-label">Time needed</span><div class="pair">` +
+    `<select name="h" aria-label="Hours">${hOpts}</select><select name="m" aria-label="Minutes">${mOpts}</select></div></div>`
+}
+
 export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
   const planned = todo?.planned ?? defaultDay
   const due = todo?.due ?? planned
@@ -97,7 +108,7 @@ export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
     `<form class="sheet-form" novalidate><h2>${todo ? 'Edit to-do' : 'New to-do'}</h2>` +
     `<label>Name<input name="name" type="text" value="${escapeHtml(todo?.name ?? '')}" autocomplete="off"></label>` +
     `<div class="err" data-error="name"></div>` +
-    `<label>Time estimate (hours)<input name="hours" type="number" step="0.25" min="0.25" inputmode="decimal" value="${escapeHtml(todo?.hours ?? 1)}"></label>` +
+    durationFields(todo?.hours ?? 1) +
     `<div class="err" data-error="hours"></div>` +
     `<label>Due<input name="due" type="date" value="${escapeHtml(due)}"></label>` +
     `<label>Planned day<input name="planned" type="date" value="${escapeHtml(planned)}"></label>` +
@@ -113,12 +124,10 @@ export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
     e.preventDefault()
     clearErrors(dlg)
     const name = field('name').value.trim()
-    const hours = Number(field('hours').value)
+    const hours = Number(field('h').value) + Number(field('m').value) / 60
     let ok = true
     if (!name) { setError(dlg, 'name', 'Give it a name'); ok = false }
-    if (field('hours').value.trim() === '' || !(hours >= 0.25) || !Number.isInteger(hours * 4)) {
-      setError(dlg, 'hours', 'Use quarter hours, like 1.25'); ok = false
-    }
+    if (!(hours >= 0.25)) { setError(dlg, 'hours', 'Pick at least 15 minutes'); ok = false }
     if (!ok) return
     const plannedDay = field('planned').value || defaultDay
     const fields = { name, hours, due: field('due').value || plannedDay, planned: plannedDay }

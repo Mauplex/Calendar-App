@@ -12,25 +12,25 @@ test('todo form saves name, hours, due and planned defaults', () => {
   const onSave = vi.fn()
   openTodoForm({ defaultDay: '2026-12-21', onSave })
   setVal('[name=name]', 'A')
-  setVal('[name=hours]', '1.5')
+  setVal('[name=h]', '1'); setVal('[name=m]', '30')
   submit()
   expect(onSave).toHaveBeenCalledWith({ name: 'A', hours: 1.5, due: '2026-12-21', planned: '2026-12-21' })
 })
 
-test('todo form rejects hours that are not quarter hours', () => {
+test('todo form rejects a zero duration', () => {
   const onSave = vi.fn()
   openTodoForm({ defaultDay: '2026-12-21', onSave })
   setVal('[name=name]', 'A')
-  setVal('[name=hours]', '0.3')
+  setVal('[name=h]', '0'); setVal('[name=m]', '0')
   submit()
-  expect(q('dialog').textContent).toContain('Use quarter hours, like 1.25')
+  expect(q('dialog').textContent).toContain('Pick at least 15 minutes')
   expect(onSave).not.toHaveBeenCalled()
 })
 
 test('todo form requires a name', () => {
   const onSave = vi.fn()
   openTodoForm({ defaultDay: '2026-12-21', onSave })
-  setVal('[name=hours]', '1')
+  setVal('[name=h]', '1'); setVal('[name=m]', '0')
   submit()
   expect(q('dialog').textContent).toContain('Give it a name')
   expect(onSave).not.toHaveBeenCalled()

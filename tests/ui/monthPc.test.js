@@ -34,7 +34,7 @@ test('clicks route to the right callbacks; total omitted when 0; done counted', 
   renderMonthPc(root, { store:s, year:2026, month0:11, today:'2026-12-20',
     onOpenDay: (d) => calls.push(['day', d]), onEditTodo: (id) => calls.push(['edit', id]),
     onToggleDone: (id) => calls.push(['done', id]), onMoveTodo(){} })
-  expect(root.querySelector('[data-day="2026-12-21"] .tot').textContent).toBe('5.5h')
+  expect(root.querySelector('[data-day="2026-12-21"] .tot').textContent).toBe('5h 30m')
   expect(root.querySelector('[data-day="2026-12-22"] .tot')).toBeNull()
   expect(root.querySelector('[data-day="2026-12-01"]').classList.contains('past')).toBe(true)
   expect(root.querySelector('[data-day="2027-01-01"] .num').textContent).toBe('Jan 1')
