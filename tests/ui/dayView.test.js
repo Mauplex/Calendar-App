@@ -295,3 +295,113 @@ test('day view names the holiday, and nothing on ordinary days', () => {
   renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'phone' })
   expect(root.querySelector('.dv-hol')).toBeNull()
 })
+
+// To-do time blocks
+function focusSetup(mode = 'pc', { placedStart = 1080 } = {}) {
+  const s = createStore()
+  s.addEvent({ title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', until: null })
+  const focus = s.addEvent({ kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  const placed = s.addTodo({ name: 'Read ch. 4', hours: 0.75, due: '2026-12-23', planned: DAY, start: placedStart })
+  const soon = s.addTodo({ name: 'Quiz prep', hours: 1, due: '2026-12-22', planned: DAY })
+  const later = s.addTodo({ name: 'Email advisor', hours: 0.25, due: '2026-12-30', planned: DAY })
+  const calls = { event: [], focus: 0 }
+  const root = document.createElement('div')
+  document.body.append(root)
+  renderDayView(root, {
+    store: s, dayKey: DAY, today: TODAY, mode,
+    onEditEvent: (eventId, date) => calls.event.push([eventId, date]),
+    onAddFocus: () => calls.focus++,
+  })
+  return { s, root, focus, placed, soon, later, calls }
+}
+
+test('a To-do time block has its own style, header and capacity; ordinary events keep theirs', () => {
+  const { root, focus } = focusSetup()
+  const fo = root.querySelector('.blk.fo')
+  expect(fo.dataset.eventId).toBe(focus.id)
+  expect(fo.style.top).toBe('792px')
+  expect(fo.style.height).toBe(`${2 * 44 - 3}px`)
+  expect(fo.querySelector('.fo-title').textContent).toBe('To-do time · 6–8 PM')
+  expect(fo.querySelector('.fo-cap').textContent).toBe('1h 15m free')
+  expect(root.querySelectorAll('.blk.ev')).toHaveLength(1)
+  expect(root.querySelector('.blk.ev').textContent).toContain('Work')
+  // behind to-dos: rendered before them
+  expect(fo.compareDocumentPosition(root.querySelector('.blk.td')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('a to-do over To-do time is inset and is not a clash; over an event or another to-do it is', () => {
+  const { s, root, placed } = focusSetup()
+  expect(root.querySelector(`.blk.td[data-id="${placed.id}"]`).className).toBe('blk td inset')
+  const overEvent = s.addTodo({ name: 'Late shift task', hours: 1, due: '2026-12-30', planned: DAY, start: 960 })
+  const overTodo = s.addTodo({ name: 'Double booked', hours: 0.5, due: '2026-12-30', planned: DAY, start: 1110 })
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  const cls = (t) => root.querySelector(`.blk.td[data-id="${t.id}"]`).classList
+  expect(cls(overEvent).contains('clash')).toBe(true)
+  expect(cls(overEvent).contains('inset')).toBe(false)
+  expect(cls(placed).contains('clash')).toBe(true) // 6:00-6:45 overlaps Double booked 6:30-7:00
+  expect(cls(overTodo).contains('clash')).toBe(true)
+  expect(root.querySelector('.blk.fo').classList.contains('clash')).toBe(false)
+  expect(root.querySelector('.fo-cap').textContent).toBe('45m free')
+})
+
+test('capacity says Full and over', () => {
+  const { s, root, soon, later } = focusSetup()
+  s.updateTodo(soon.id, { start: 1125 }, TODAY) // 7:05-ish: 6:45-7:45 with 45m placed before it
+  s.updateTodo(later.id, { start: 1185 }, TODAY)
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.fo-cap').textContent).toBe('Full')
+  s.updateTodo(later.id, { hours: 0.75 }, TODAY)
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.fo-cap').textContent).toBe('30m over')
+  expect(root.querySelector('.fo-cap').classList.contains('over')).toBe(true)
+})
+
+test('Fill places the unplaced to-dos into the free time, most urgent first', () => {
+  const { s, root, soon, later } = focusSetup()
+  const spy = vi.spyOn(s, 'updateTodo')
+  root.querySelector('.blk.fo .fo-fill').click()
+  expect(spy.mock.calls.map((c) => [c[0], c[1]])).toEqual([[soon.id, { start: 1125 }], [later.id, { start: 1185 }]])
+  expect(spy.mock.calls.every((c) => /^\d{4}-\d\d-\d\d$/.test(c[2]))).toBe(true)
+})
+
+test('no Fill button when the block is full or nothing is waiting', () => {
+  const { s, root, soon, later } = focusSetup()
+  s.updateTodo(soon.id, { start: 1125 }, TODAY)
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.fo-fill')).not.toBeNull() // Email advisor (15m) still fits
+  s.updateTodo(later.id, { start: 1185 }, TODAY)
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.fo-fill')).toBeNull()
+})
+
+test('clicking the block opens the event form for that day; Fill does not', () => {
+  const { root, focus, calls } = focusSetup()
+  root.querySelector('.blk.fo .fo-head').click()
+  root.querySelector('.blk.fo .fo-fill').click()
+  expect(calls.event).toEqual([[focus.id, DAY]])
+})
+
+test('summary counts To-do time apart from events', () => {
+  const { root } = focusSetup()
+  expect(root.querySelector('.sum').textContent)
+    .toBe('Events 8h · To-do time 2h (1h 15m free) · To-dos 2h (45m placed) · Free after 8 PM')
+})
+
+test('dropping a to-do inside a To-do time block places it as usual (snap 15)', () => {
+  const { root, s, soon } = focusSetup()
+  mockRects(root)
+  const spy = vi.spyOn(s, 'updateTodo')
+  const chip = root.querySelector(`.tray .chip[data-id="${soon.id}"]`)
+  fire(chip, 'pointerdown', 650, 30)
+  fire(chip, 'pointermove', 300, 400)
+  fire(chip, 'pointerup', 300, 862) // top 842px -> 1148 min -> 1155 (7:15 PM)
+  expect(spy).toHaveBeenCalledWith(soon.id, { start: 1155 }, expect.any(String))
+})
+
+test('phone: the day strip has a + To-do time button', () => {
+  const { root, calls } = focusSetup('phone')
+  const b = root.querySelector('.strip .fo-add')
+  expect(b.textContent).toBe('+ To-do time')
+  b.click()
+  expect(calls.focus).toBe(1)
+})

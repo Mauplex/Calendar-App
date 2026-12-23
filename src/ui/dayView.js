@@ -6,7 +6,9 @@ import { chipHtml, escapeHtml } from './chip.js'
 import { holidayOn } from '../lib/holidays.js'
 import { holidayArt } from './holidayArt.js'
 import { attachDrag, inRect, lift } from './drag.js'
-import { HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, overlaps, daySummary } from './timeline.js'
+import {
+  HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, overlaps, daySummary, focusCapacity, capacityText, fillFocusBlock,
+} from './timeline.js'
 
 const OPEN_AT_HOUR = 7
 const MIN_HOURS = 0.25
@@ -24,8 +26,18 @@ const blockHeight = (minutes) => Math.max(MIN_BLOCK_PX, minutesToPx(minutes, HOU
 const hoursText = (h) => formatDuration(h)
 
 function summaryText(s) {
-  const base = `Events ${hoursText(s.eventHours)} · To-dos ${hoursText(s.todoHours)} (${hoursText(s.placedHours)} placed)`
+  const focus = s.focusHours > 0
+    ? ` · To-do time ${hoursText(s.focusHours)} (${hoursText(s.focusFreeHours)} free)` : ''
+  const base = `Events ${hoursText(s.eventHours)}${focus} · To-dos ${hoursText(s.todoHours)} (${hoursText(s.placedHours)} placed)`
   return s.freeAfter === null ? base : `${base} · Free after ${formatTime(s.freeAfter)}`
+}
+
+// "6–8 PM", or "11 AM–1 PM" when the two ends differ in AM/PM.
+function spanText(start, end) {
+  const a = formatTime(start)
+  const b = formatTime(end)
+  const sa = a.slice(-2)
+  return sa === b.slice(-2) ? `${formatRange(start, end)} ${sa}` : `${a}–${b}`
 }
 
 function hourLines() {
@@ -38,7 +50,7 @@ function hourLines() {
 
 export function renderDayView(root, {
   store, dayKey, today, mode,
-  onEditTodo, onEditEvent, onToggleDone,
+  onEditTodo, onEditEvent, onToggleDone, onAddFocus,
   scrollTop = OPEN_AT_HOUR * HOUR_PX,
 }) {
   const doc = store.getDoc()
@@ -49,17 +61,38 @@ export function renderDayView(root, {
   const phone = mode === 'phone'
 
   const toMinutes = (t) => Math.min(t.todo.hours * 60, DAY_MINUTES - t.start)
+  const spanOf = (t) => ({ start: t.start, end: t.start + toMinutes(t) })
+  // To-do time blocks are containers for to-dos: a to-do over one is not a clash.
+  const events = occurrences.filter((o) => o.kind !== 'focus')
+  const focusBlocks = occurrences.filter((o) => o.kind === 'focus')
   const clashing = overlaps([
-    ...occurrences.map((o) => ({ id: `ev:${o.eventId}`, start: o.start, end: o.end })),
-    ...placed.map((t) => ({ id: t.todo.id, start: t.start, end: t.start + toMinutes(t) })),
+    ...events.map((o) => ({ id: `ev:${o.eventId}`, start: o.start, end: o.end })),
+    ...placed.map((t) => ({ id: t.todo.id, ...spanOf(t) })),
   ])
+  const placedSpans = placed.map(spanOf)
+  const inFocus = (span) => focusBlocks.some((f) => span.start < f.end && f.start < span.end)
+  // Fill avoids placed to-dos and ordinary events, so it never makes a clash.
+  const waiting = loose.map((t) => t.todo)
+  const fills = new Map(focusBlocks.map((f) =>
+    [f, fillFocusBlock(f, [...placedSpans, ...events], waiting, today)]))
 
-  const evHtml = occurrences.map((o) =>
+  const foHtml = focusBlocks.map((f) => {
+    const free = focusCapacity(f, placedSpans)
+    const capCls = free < 0 ? ' over' : free === 0 ? ' full' : ''
+    return `<div class="blk fo" data-event-id="${escapeHtml(f.eventId)}" data-date="${escapeHtml(f.date)}" ` +
+      `style="top:${minutesToPx(f.start, HOUR_PX)}px;height:${minutesToPx(f.end - f.start, HOUR_PX) - 3}px">` +
+      `<div class="fo-head"><span class="fo-title">${escapeHtml(f.title)}<span class="fo-sep"> · </span>` +
+      `<span class="fo-when">${spanText(f.start, f.end)}</span></span>` +
+      `<span class="fo-cap${capCls}">${capacityText(free)}</span>` +
+      (fills.get(f).length ? `<button type="button" class="fo-fill" title="Place waiting to-dos in this time">Fill</button>` : '') +
+      `</div></div>`
+  }).join('')
+  const evHtml = events.map((o) =>
     `<div class="blk ev" data-event-id="${escapeHtml(o.eventId)}" data-date="${escapeHtml(o.date)}" ` +
     `style="top:${minutesToPx(o.start, HOUR_PX)}px;height:${minutesToPx(o.end - o.start, HOUR_PX) - 3}px">` +
     `<b>${escapeHtml(o.title)}</b> <span class="when">${formatRange(o.start, o.end)}</span></div>`).join('')
   const tdHtml = placed.map((t) =>
-    `<div class="blk td${clashing.has(t.todo.id) ? ' clash' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
+    `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
     `style="top:${minutesToPx(t.start, HOUR_PX)}px;height:${blockHeight(toMinutes(t))}px">` +
     `${chipHtml(t.todo, dayKey, today)}<div class="rz" aria-label="Resize"></div></div>`).join('')
   const nowHtml = dayKey === today
@@ -69,11 +102,12 @@ export function renderDayView(root, {
   const chips = loose.map((t) => chipHtml(t.todo, dayKey, today)).join('')
   const panel = phone
     ? `<div class="tray strip"><div class="strip-row">${chips || '<span class="empty">Nothing waiting to be placed</span>'}</div>` +
-      `<div class="sum">${escapeHtml(summary)}</div></div>`
+      `<div class="strip-foot"><div class="sum">${escapeHtml(summary)}</div>` +
+      (onAddFocus ? `<button type="button" class="btn fo-add">+ To-do time</button>` : '') + `</div></div>`
     : `<aside class="tray"><h3>Not on the timeline yet</h3>` +
       `<p>Drag onto the timeline to give it a time.</p>${chips}<div class="sum">${escapeHtml(summary)}</div></aside>`
   const timeline =
-    `<div class="tlwrap"><div class="tl" style="height:${TIMELINE_PX}px">${hourLines()}${evHtml}${tdHtml}${nowHtml}</div></div>`
+    `<div class="tlwrap"><div class="tl" style="height:${TIMELINE_PX}px">${hourLines()}${foHtml}${evHtml}${tdHtml}${nowHtml}</div></div>`
 
   const holiday = holidayOn(dayKey)
   const holidayHtml = holiday
@@ -142,13 +176,21 @@ export function renderDayView(root, {
 
   dv.addEventListener('click', (e) => {
     if (e.target.closest('.rz')) return
+    if (e.target.closest('.fo-add')) { onAddFocus?.(); return }
+    const fill = e.target.closest('.fo-fill')
+    if (fill) {
+      const block = focusBlocks[[...tl.querySelectorAll('.blk.fo')].indexOf(fill.closest('.blk.fo'))]
+      // Worked out before the first write: each write re-renders the view.
+      for (const { id, start } of fills.get(block) ?? []) update(id, { start })
+      return
+    }
     const item = e.target.closest('.blk.td, .chip')
     if (item) {
       if (e.target.closest('.chk')) onToggleDone?.(item.dataset.id)
       else onEditTodo?.(item.dataset.id)
       return
     }
-    const ev = e.target.closest('.blk.ev')
+    const ev = e.target.closest('.blk.ev, .blk.fo')
     if (ev) onEditEvent?.(ev.dataset.eventId, ev.dataset.date)
   })
 }
