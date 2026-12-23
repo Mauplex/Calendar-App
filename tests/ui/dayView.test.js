@@ -331,7 +331,9 @@ test('a To-do time block has its own style, header and capacity; ordinary events
 
 test('a to-do over To-do time is inset and is not a clash; over an event or another to-do it is', () => {
   const { s, root, placed } = focusSetup()
-  expect(root.querySelector(`.blk.td[data-id="${placed.id}"]`).className).toBe('blk td inset')
+  const placedCls = root.querySelector(`.blk.td[data-id="${placed.id}"]`).classList
+  expect(placedCls.contains("inset")).toBe(true)
+  expect(placedCls.contains("clash")).toBe(false)
   const overEvent = s.addTodo({ name: 'Late shift task', hours: 1, due: '2026-12-30', planned: DAY, start: 960 })
   const overTodo = s.addTodo({ name: 'Double booked', hours: 0.5, due: '2026-12-30', planned: DAY, start: 1110 })
   renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })

@@ -92,7 +92,7 @@ export function renderDayView(root, {
     `style="top:${minutesToPx(o.start, HOUR_PX)}px;height:${minutesToPx(o.end - o.start, HOUR_PX) - 3}px">` +
     `<b>${escapeHtml(o.title)}</b> <span class="when">${formatRange(o.start, o.end)}</span></div>`).join('')
   const tdHtml = placed.map((t) =>
-    `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
+    `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}${toMinutes(t) <= 60 ? ' short' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
     `style="top:${minutesToPx(t.start, HOUR_PX)}px;height:${blockHeight(toMinutes(t))}px">` +
     `${chipHtml(t.todo, dayKey, today)}<div class="rz" aria-label="Resize"></div></div>`).join('')
   const nowHtml = dayKey === today

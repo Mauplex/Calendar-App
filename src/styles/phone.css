@@ -113,3 +113,6 @@
   .dv.phone .fo-fill { margin-top: 3px; min-height: 30px; padding: 0 14px; }
   .sel .evl.fo { padding-left: 10px; }
 }
+
+/* Short to-do blocks on phone: keep the time clear of the checkbox */
+.dv.phone .blk.td.short .chip .chk { margin-right: -3px; }

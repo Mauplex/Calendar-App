@@ -475,3 +475,11 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
    which clipped 1-hour blocks). */
 .tl .blk.td .chip, .tl .blk.td .chip:hover { background: none; border: 0; padding: 0; border-radius: 0; transform: none; }
 .tl .blk.td .chip .row { margin-bottom: 2px; }
+
+/* Short to-do blocks (1 hour or less): one compact line so the name is never clipped */
+.blk.td.short .chip { display: flex; align-items: center; gap: 6px; padding-top: 2px; padding-bottom: 2px; }
+.blk.td.short .chip .row { display: contents; }
+.blk.td.short .chip .hrs { order: 1; flex: none; }
+.blk.td.short .chip b { order: 2; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk.td.short .chip .pill { order: 3; flex: none; }
+.blk.td.short .rz { height: min(8px, 25%); }
