@@ -107,12 +107,12 @@ export function renderDayView(root, {
     `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}${toMinutes(t) <= 60 ? ' short' : ''}${toMinutes(t) <= 30 ? ' tiny' : ''}` +
     `${t.auto ? ' auto' : ''}${isMissed(t.todo, today) ? ' missed' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
     `style="top:${minutesToPx(t.start, HOUR_PX)}px;height:${blockHeight(toMinutes(t))}px">` +
-    `${chipHtml(t.todo, dayKey, today, { auto: t.auto })}<div class="rz" aria-label="Resize"></div></div>`).join('')
+    `${chipHtml(t.todo, dayKey, today, { auto: t.auto, took: true })}<div class="rz" aria-label="Resize"></div></div>`).join('')
   const nowHtml = dayKey === today
     ? `<div class="now" style="top:${minutesToPx(nowMinutes(), HOUR_PX)}px"></div>` : ''
 
   const summary = summaryText(daySummary(occurrences, todos.map((t) => ({ hours: t.todo.hours, start: t.start }))))
-  const chips = loose.map((t) => chipHtml(t.todo, dayKey, today, { note: notes.get(t.todo.id) })).join('')
+  const chips = loose.map((t) => chipHtml(t.todo, dayKey, today, { note: notes.get(t.todo.id), took: true })).join('')
   const panel = phone
     ? `<div class="tray strip"><div class="strip-row">${chips || '<span class="empty">Nothing waiting to be placed</span>'}</div>` +
       `<div class="strip-foot"><div class="sum">${escapeHtml(summary)}</div>` +

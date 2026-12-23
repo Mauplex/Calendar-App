@@ -1,0 +1,68 @@
+/* ---- Commitment XP: check-off prompt, XP flash, celebrations ---- */
+
+/* "How long did it take?" */
+.at-form h2 { margin-bottom: 0; }
+.at-name { margin: 0 0 4px; font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
+.at-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.at-chip { min-height: 52px; border-radius: 12px; border: 1px solid var(--sheet-edge); background: var(--field-bg);
+  color: var(--ink); font: 600 15px Inter, system-ui, sans-serif; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px; padding: 4px 6px; transition: border-color .15s, background .15s; }
+.at-chip small { font-size: 11px; font-weight: 500; color: var(--mute); }
+.at-chip.planned { border-color: var(--focus); background: color-mix(in srgb, var(--focus) 16%, var(--field-bg)); }
+.at-chip.planned small { color: color-mix(in srgb, var(--focus) 70%, var(--ink)); }
+.at-chip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.at-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.at-more .btn { min-height: 44px; font-size: 15px; border-radius: 10px; }
+.at-custom { display: flex; flex-direction: column; gap: 8px; }
+.at-custom[hidden] { display: none; }
+.at-custom .btn.big { min-height: 44px; font-size: 16px; }
+@media (hover: hover) { .at-chip:hover { border-color: var(--acc); } }
+
+/* Actual time on done to-dos: subtle */
+.hrs.took, .trow .took { font-style: italic; }
+.trow .took { color: var(--mute); font-size: 13px; }
+
+/* "+45 XP" rising from where you tapped */
+.xp-fly { position: fixed; z-index: 60; transform: translate(-50%, -50%); pointer-events: none; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  animation: xp-rise 1.5s cubic-bezier(.2, .8, .3, 1) forwards; }
+.xp-fly b { font: 700 20px 'Space Grotesk', Inter, sans-serif; color: var(--focus); white-space: nowrap;
+  padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--focus) 16%, var(--sheet-bg));
+  border: 1px solid color-mix(in srgb, var(--focus) 50%, transparent); box-shadow: 0 6px 20px var(--shadow); }
+.xp-fly small { font-size: 11.5px; font-weight: 600; color: var(--ink); white-space: nowrap;
+  padding: 2px 8px; border-radius: 999px; background: var(--sheet-bg); box-shadow: 0 2px 8px var(--shadow); }
+.xp-fly.still { animation: xp-fade 1.5s ease forwards; }
+@keyframes xp-rise {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); }
+  15% { opacity: 1; transform: translate(-50%, -90%) scale(1.08); }
+  30% { transform: translate(-50%, -110%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -220%); }
+}
+@keyframes xp-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Celebration particles */
+.fx-layer { position: fixed; inset: 0; z-index: 59; pointer-events: none; overflow: hidden; }
+.fx-layer i { position: absolute; display: block; animation-delay: var(--d, 0ms); animation-fill-mode: both; }
+.fx-confetti { width: 8px; height: 12px; margin: -6px 0 0 -4px; border-radius: 2px; background: var(--c);
+  animation: fx-confetti 1.4s cubic-bezier(.15, .7, .4, 1); }
+@keyframes fx-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  30% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * -.6)) rotate(calc(var(--rot) * .4)); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+}
+.fx-spark { width: 3px; height: 16px; margin: -8px 0 0 -1.5px; border-radius: 2px; background: var(--c);
+  box-shadow: 0 0 8px var(--c); transform: rotate(calc(var(--ang) + 90deg)); animation: fx-spark .8s ease-out; }
+@keyframes fx-spark {
+  0% { opacity: 1; transform: translate(0, 0) rotate(calc(var(--ang) + 90deg)) scaleY(.4); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--ang) + 90deg)) scaleY(1); }
+}
+.fx-firework { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 10px 2px var(--c); animation: fx-firework 1.1s cubic-bezier(.1, .8, .3, 1); }
+@keyframes fx-firework {
+  0% { opacity: 0; transform: translate(0, 0) scale(.4); }
+  8% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 30px)) scale(.6); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-layer { display: none; } }

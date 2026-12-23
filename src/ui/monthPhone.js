@@ -46,7 +46,7 @@ function selectedHtml(store, day, today) {
     (holiday ? `<div class="sel-hol" style="--hc:${holidayArt(holiday).color}">${escapeHtml(holiday)}</div>` : '') +
     `${events}` +
     (todos.length
-      ? todos.map((t) => chipHtml(t, day, today)).join('')
+      ? todos.map((t) => chipHtml(t, day, today, { took: true })).join('')
       : `<p class="empty">Nothing planned</p>`)
   )
 }

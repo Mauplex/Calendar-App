@@ -7,7 +7,7 @@ const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 // In-page <dialog>, with a fallback for browsers/jsdom without showModal.
 // Cancel buttons and Esc close it. A tap outside closes it only with dismissOnOutsideTap,
 // which is used for confirm dialogs alone: forms would lose what was typed.
-function openDialog(html, { onClose, dismissOnOutsideTap = false } = {}) {
+export function openDialog(html, { onClose, dismissOnOutsideTap = false } = {}) {
   const dlg = document.createElement('dialog')
   dlg.className = 'sheet'
   dlg.innerHTML = html

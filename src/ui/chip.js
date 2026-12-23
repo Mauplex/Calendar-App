@@ -26,18 +26,25 @@ export function pillFor(todo, viewKey, today) {
 export const REPEAT_GLYPH = '<span class="rep" role="img" aria-label="Repeats">↻</span>'
 export const nameHtml = (todo) => `${todo.routineId ? REPEAT_GLYPH : ''}${escapeHtml(todo.name)}`
 
+// "took 1h 45m" for a done to-do with its actual time, else null.
+export const tookText = (todo) =>
+  todo.done && typeof todo.actualMinutes === 'number' ? `took ${formatDuration(todo.actualMinutes / 60)}` : null
+
 // A to-do chip: hours and due-date oval on the top row, the full name below.
 // --c (urgency color) is on the chip too, for the Minimal skin's colored bar.
 // note: a short line under the name (a routine that could not be placed); auto: placed
-// automatically (a small marker).
-export function chipHtml(todo, viewKey, today, { note, auto } = {}) {
+// automatically (a small marker); took: a done to-do shows its actual time in place of the estimate.
+export function chipHtml(todo, viewKey, today, { note, auto, took = false } = {}) {
   const p = pillFor(todo, viewKey, today)
+  const actual = took ? tookText(todo) : null
   const cls = (todo.done ? ' done' : '') + (todo.routineId ? ' routine' : '') + (isMissed(todo, today) ? ' missed' : '')
   return (
     `<div class="chip${cls}" data-id="${escapeHtml(todo.id)}" style="--c:${p.color}">` +
     `<span class="row"><span class="lead">` +
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
-    `<span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span></span>` +
+    (actual
+      ? `<span class="hrs took" title="Planned ${escapeHtml(formatDuration(todo.hours))}">${escapeHtml(actual)}</span></span>`
+      : `<span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span></span>`) +
     (auto ? `<span class="auto-tag" title="Placed automatically">Auto</span>` : '') +
     (p.label ? `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span>` : '') + `</span>` +
     `<b>${nameHtml(todo)}</b>` +

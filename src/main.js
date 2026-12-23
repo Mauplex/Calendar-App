@@ -6,6 +6,9 @@ import { saveRoutineInstanceEdit, deleteRoutineInstance, saveRoutineFromToday, d
 import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet, FOCUS_PRESET } from './ui/forms.js'
 import { loadAppearance, saveAppearance, applyAppearance } from './ui/appearance.js'
 import { showToast } from './ui/toast.js'
+import { openActualTimePrompt } from './ui/actualTime.js'
+import { flashXp, celebrate } from './ui/celebrate.js'
+import { computeProgress, todoBonuses } from './model/progress.js'
 import { todayKey, addDays, parseKey, weekday } from './lib/dates.js'
 import { renderLayout, setStatus, layoutModeFrom, PHONE_MEDIA_QUERIES } from './ui/layout.js'
 import { defaultNewItemDay } from './ui/defaults.js'
@@ -25,6 +28,7 @@ import '@fontsource/space-grotesk/600.css'
 import './styles/theme.css'
 import './styles/print.css'
 import './styles/phone.css'
+import './styles/game.css'
 import { printMonth } from './print/printMonth.js'
 import { registerSW } from 'virtual:pwa-register'
 import { createUpdateApplier } from './appUpdate.js'
@@ -298,9 +302,41 @@ function setView(view) {
 }
 const viewOptions = () => ({ view: state.view, onView: setView, onAppearance: openAppearance })
 
+// Progress (XP, rank, points) is derived from the doc: worked out once per doc and day.
+let progressCache = { doc: null, day: null, value: null }
+function progressNow() {
+  const doc = store.getDoc()
+  const day = todayKey()
+  if (progressCache.doc !== doc || progressCache.day !== day) {
+    progressCache = { doc, day, value: computeProgress(doc, day) }
+  }
+  return progressCache.value
+}
+
+// Where the last tap was, so "+XP" rises from the checkbox that was tapped.
+let lastPointer
+document.addEventListener('pointerdown', (e) => { lastPointer = { x: e.clientX, y: e.clientY } }, true)
+
+const plusXp = (n) => `+${n.toLocaleString()} XP`
+
+// Checking off asks how long it took (one tap); unchecking never asks.
 const toggleDone = (id) => {
   const todo = store.getTodo(id)
-  if (todo) store.updateTodo(id, { done: !todo.done }, todayKey())
+  if (!todo) return
+  if (todo.done) { store.updateTodo(id, { done: false }, todayKey()); return }
+  const at = lastPointer
+  openActualTimePrompt({
+    todo,
+    onPick: (actualMinutes) => {
+      if (!todoIsLive(id)) { showToast(TODO_GONE); return }
+      const before = progressNow().xp
+      store.updateTodo(id, { done: true, actualMinutes }, todayKey())
+      const gained = progressNow().xp - before
+      if (gained > 0) flashXp(plusXp(gained), { ...at, sub: todoBonuses(store.getTodo(id)).join(' · ') })
+    },
+    // The checkbox already shows a tick: draw it again from the store.
+    onCancel: () => render(),
+  })
 }
 
 function renderDay(today) {

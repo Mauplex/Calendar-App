@@ -1,6 +1,6 @@
 import { addDays, formatDuration, parseKey } from '../lib/dates.js'
 import { effectivePlanned } from '../model/store.js'
-import { escapeHtml, nameHtml, pillFor } from './chip.js'
+import { escapeHtml, nameHtml, pillFor, tookText } from './chip.js'
 
 const DONE_SHOWN = 50
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -71,6 +71,7 @@ function rowHtml(todo, today) {
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
     `<div class="tmain"><b>${nameHtml(todo)}</b>` +
     `<div class="tmeta"><span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span>` +
+    (tookText(todo) ? `<span class="took">${escapeHtml(tookText(todo))}</span>` : '') +
     (p.label ? `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span>` : '') +
     `<button type="button" class="planned" data-day="${planned}">Planned ${plannedLabel(planned, today)}</button>` +
     `</div></div></li>`
