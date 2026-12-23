@@ -2,12 +2,13 @@ import { formatDuration } from '../lib/dates.js'
 import { occurrencesOn, displayTitle } from '../model/recurrence.js'
 import { effectiveStart } from '../model/store.js'
 import { formatRange, formatTime, todayKey } from '../lib/dates.js'
-import { chipHtml, escapeHtml } from './chip.js'
+import { chipHtml, escapeHtml, isMissed } from './chip.js'
 import { holidayOn } from '../lib/holidays.js'
 import { holidayArt } from './holidayArt.js'
 import { attachDrag, inRect, lift } from './drag.js'
 import {
   HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, overlaps, spanText, daySummary, focusCapacity, capacityText, fillFocusBlock,
+  autoPlaceRoutines,
 } from './timeline.js'
 
 const OPEN_AT_HOUR = 7
@@ -47,9 +48,7 @@ export function renderDayView(root, {
 }) {
   const doc = store.getDoc()
   const occurrences = occurrencesOn(doc, dayKey)
-  const todos = store.todosFor(dayKey, today).map((t) => ({ todo: t, start: effectiveStart(t, today) }))
-  const placed = todos.filter((t) => t.start !== null)
-  const loose = todos.filter((t) => t.start === null)
+  const todos = store.todosFor(dayKey, today).map((t) => ({ todo: t, start: effectiveStart(t, today), auto: false }))
   const phone = mode === 'phone'
 
   const toMinutes = (t) => Math.min(t.todo.hours * 60, DAY_MINUTES - t.start)
@@ -57,6 +56,27 @@ export function renderDayView(root, {
   // Focus time blocks are containers for to-dos: a to-do over one is not a clash.
   const events = occurrences.filter((o) => o.kind !== 'focus')
   const focusBlocks = occurrences.filter((o) => o.kind === 'focus')
+
+  // Routines set to auto-schedule, with no time of their own, take a time in Focus time
+  // (worked out here, never written; dragging one gives it a real time).
+  const autoRoutine = (t) => {
+    const routine = t.start === null && t.todo.routineId ? store.routineFor(t.todo.routineId) : null
+    return routine?.auto ? routine : null
+  }
+  const autoWanted = todos.filter(autoRoutine)
+  const autoStarts = autoPlaceRoutines(
+    occurrences,
+    todos.filter((t) => t.start !== null).map(spanOf),
+    autoWanted.map((t) => ({ id: t.todo.id, hours: t.todo.hours, order: autoRoutine(t).updatedAt })),
+  )
+  for (const t of autoWanted) {
+    if (autoStarts.has(t.todo.id)) Object.assign(t, { start: autoStarts.get(t.todo.id), auto: true })
+  }
+  const noRoom = focusBlocks.length ? 'No room in Focus time' : 'No Focus time today'
+  const notes = new Map(autoWanted.filter((t) => !t.auto).map((t) => [t.todo.id, noRoom]))
+  todos.sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity))
+  const placed = todos.filter((t) => t.start !== null)
+  const loose = todos.filter((t) => t.start === null)
   const clashing = overlaps([
     ...events.map((o) => ({ id: `ev:${o.eventId}`, start: o.start, end: o.end })),
     ...placed.map((t) => ({ id: t.todo.id, ...spanOf(t) })),
@@ -64,7 +84,7 @@ export function renderDayView(root, {
   const placedSpans = placed.map(spanOf)
   const inFocus = (span) => focusBlocks.some((f) => span.start < f.end && f.start < span.end)
   // Fill avoids placed to-dos and ordinary events, so it never makes a clash.
-  const waiting = loose.map((t) => t.todo)
+  const waiting = loose.filter((t) => !notes.has(t.todo.id)).map((t) => t.todo)
   const fills = new Map(focusBlocks.map((f) =>
     [f, fillFocusBlock(f, [...placedSpans, ...events], waiting, today)]))
 
@@ -84,14 +104,15 @@ export function renderDayView(root, {
     `style="top:${minutesToPx(o.start, HOUR_PX)}px;height:${minutesToPx(o.end - o.start, HOUR_PX) - 3}px">` +
     `<b>${escapeHtml(displayTitle(o))}</b> <span class="when">${formatRange(o.start, o.end)}</span></div>`).join('')
   const tdHtml = placed.map((t) =>
-    `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}${toMinutes(t) <= 60 ? ' short' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
+    `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}${toMinutes(t) <= 60 ? ' short' : ''}` +
+    `${t.auto ? ' auto' : ''}${isMissed(t.todo, today) ? ' missed' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
     `style="top:${minutesToPx(t.start, HOUR_PX)}px;height:${blockHeight(toMinutes(t))}px">` +
-    `${chipHtml(t.todo, dayKey, today)}<div class="rz" aria-label="Resize"></div></div>`).join('')
+    `${chipHtml(t.todo, dayKey, today, { auto: t.auto })}<div class="rz" aria-label="Resize"></div></div>`).join('')
   const nowHtml = dayKey === today
     ? `<div class="now" style="top:${minutesToPx(nowMinutes(), HOUR_PX)}px"></div>` : ''
 
   const summary = summaryText(daySummary(occurrences, todos.map((t) => ({ hours: t.todo.hours, start: t.start }))))
-  const chips = loose.map((t) => chipHtml(t.todo, dayKey, today)).join('')
+  const chips = loose.map((t) => chipHtml(t.todo, dayKey, today, { note: notes.get(t.todo.id) })).join('')
   const panel = phone
     ? `<div class="tray strip"><div class="strip-row">${chips || '<span class="empty">Nothing waiting to be placed</span>'}</div>` +
       `<div class="strip-foot"><div class="sum">${escapeHtml(summary)}</div>` +
@@ -127,14 +148,15 @@ export function renderDayView(root, {
       const handle = e.target.closest('.rz')
       if (handle) {
         const block = handle.closest('.blk.td')
-        return { kind: 'resize', el: handle, block, id: block.dataset.id, hours: todoById.get(block.dataset.id).todo.hours, start: todoById.get(block.dataset.id).start, dy: 0, origHeight: block.style.height }
+        const info = todoById.get(block.dataset.id)
+        return { kind: 'resize', el: handle, block, id: block.dataset.id, hours: info.todo.hours, start: info.start, auto: info.auto, dy: 0, origHeight: block.style.height }
       }
       if (e.target.closest('.chk')) return null
       const el = e.target.closest('.blk.td, .tray .chip')
       const info = el && todoById.get(el.dataset.id)
       if (!info) return null
       const grab = e.clientY - el.getBoundingClientRect().top
-      return { kind: 'move', el, id: info.todo.id, hold: phone, start: info.start, grab: el.matches('.blk.td') ? grab : Math.min(Math.max(grab, 0), GRAB_OFFSET_MAX) }
+      return { kind: 'move', el, id: info.todo.id, hold: phone, start: info.start, auto: info.auto, grab: el.matches('.blk.td') ? grab : Math.min(Math.max(grab, 0), GRAB_OFFSET_MAX) }
     },
     onStart(ctx) {
       if (ctx.kind === 'move') ctx.restore = lift(ctx.el)
@@ -149,7 +171,8 @@ export function renderDayView(root, {
       if (ctx.kind === 'resize') {
         const hours = resizedDuration(ctx, ctx.dy) / 60
         ctx.el.style.touchAction = ''
-        if (!cancelled && hours !== ctx.hours) update(ctx.id, { hours })
+        // An auto-placed routine keeps the time it showed at once it is resized.
+        if (!cancelled && hours !== ctx.hours) update(ctx.id, ctx.auto ? { hours, start: ctx.start } : { hours })
         else ctx.block.style.height = ctx.origHeight
         return
       }
@@ -159,9 +182,10 @@ export function renderDayView(root, {
       if (inRect(tl.getBoundingClientRect(), e.clientX, e.clientY) && inRect(wrap.getBoundingClientRect(), e.clientX, e.clientY)) {
         const top = e.clientY - tl.getBoundingClientRect().top - ctx.grab
         const start = Math.min(Math.max(snap(pxToMinutes(top, HOUR_PX)), 0), DAY_MINUTES - 15)
-        if (start !== ctx.start) update(ctx.id, { start })
+        if (start !== ctx.start || ctx.auto) update(ctx.id, { start })
       } else if (inRect(tray.getBoundingClientRect(), e.clientX, e.clientY)) {
-        if (ctx.start !== null) update(ctx.id, { start: null })
+        // An auto-placed routine would only place itself again.
+        if (ctx.start !== null && !ctx.auto) update(ctx.id, { start: null })
       }
     },
   })

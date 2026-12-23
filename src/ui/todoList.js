@@ -1,7 +1,6 @@
-import { addDays, formatDue, formatDuration, parseKey } from '../lib/dates.js'
+import { addDays, formatDuration, parseKey } from '../lib/dates.js'
 import { effectivePlanned } from '../model/store.js'
-import { urgency } from '../model/urgency.js'
-import { escapeHtml } from './chip.js'
+import { escapeHtml, nameHtml, pillFor } from './chip.js'
 
 const DONE_SHOWN = 50
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -50,6 +49,14 @@ export function groupTodos(todos, today) {
   })
 }
 
+// What the list shows: every to-do, and today's routine days only (other days' are left out).
+export function todoListItems(store, today) {
+  return [
+    ...Object.values(store.getDoc().todos).filter((t) => !t.routineId),
+    ...store.todosFor(today, today).filter((t) => t.routineId),
+  ]
+}
+
 function plannedLabel(key, today) {
   const d = parseKey(key)
   const sameMonth = key.slice(0, 7) === today.slice(0, 7)
@@ -57,15 +64,14 @@ function plannedLabel(key, today) {
 }
 
 function rowHtml(todo, today) {
-  const u = urgency(todo.due, today, todo.done)
-  const due = u.overdue ? 'Overdue' : formatDue(todo.due, today)
+  const p = pillFor(todo, today, today)
   const planned = effectivePlanned(todo, today)
   return (
-    `<li class="trow chip${todo.done ? ' done' : ''}" data-id="${escapeHtml(todo.id)}" style="--c:${u.color}">` +
+    `<li class="trow chip${todo.done ? ' done' : ''}${todo.routineId ? ' routine' : ''}" data-id="${escapeHtml(todo.id)}" style="--c:${p.color}">` +
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
-    `<div class="tmain"><b>${escapeHtml(todo.name)}</b>` +
+    `<div class="tmain"><b>${nameHtml(todo)}</b>` +
     `<div class="tmeta"><span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span>` +
-    `<span class="pill" style="--c:${u.color}">${escapeHtml(due)}</span>` +
+    `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span>` +
     `<button type="button" class="planned" data-day="${planned}">Planned ${plannedLabel(planned, today)}</button>` +
     `</div></div></li>`
   )
@@ -92,7 +98,7 @@ let doneOpen = false
 
 // To-dos tab: every to-do grouped by due date.
 export function renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo }) {
-  const groups = groupTodos(store.getDoc().todos, today)
+  const groups = groupTodos(todoListItems(store, today), today)
   const body = groups.length
     ? groups.map((g) => groupHtml(g, today, doneOpen)).join('')
     : `<div class="tempty"><p>Nothing to do. Add a to-do to get started.</p>` +

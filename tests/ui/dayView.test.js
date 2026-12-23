@@ -418,3 +418,66 @@ test('old data titled "To-do time" shows as Focus time in the day view and month
   renderMonthPc(m, { store: s, year: 2026, month0: 11, today: TODAY })
   expect(m.querySelector('.evl.fo').textContent).toBe('Focus time 6–8')
 })
+
+// Routines auto-scheduled into Focus time
+function routineDay({ focus = true, today = TODAY } = {}) {
+  const s = createStore()
+  s.addEvent({ title: 'Work', start: 540, end: 1020, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  if (focus) s.addEvent({ kind: 'focus', title: 'Focus time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  const manual = s.addTodo({ name: 'Lab report', hours: 0.5, due: '2026-12-22', planned: DAY, start: 1080 })
+  const review = s.addRoutine({ name: 'Review notes', hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', auto: true })
+  const drills = s.addRoutine({ name: 'Practice drills', hours: 0.75, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', auto: true })
+  const root = document.createElement('div')
+  document.body.append(root)
+  renderDayView(root, { store: s, dayKey: DAY, today, mode: 'pc' })
+  return { s, root, manual, review, drills, id: (r) => `r:${r.id}@${DAY}` }
+}
+
+test('auto routines take free Focus time around a manual to-do, marked Auto and ↻; nothing is written', () => {
+  const { s, root, review, drills, id } = routineDay()
+  const a = root.querySelector(`.blk.td[data-id="${id(review)}"]`)
+  const b = root.querySelector(`.blk.td[data-id="${id(drills)}"]`)
+  expect(a.style.top).toBe(`${minutes(1110)}px`) // after the manual 6:00-6:30
+  expect(b.style.top).toBe(`${minutes(1140)}px`)
+  expect(a.classList.contains('auto')).toBe(true)
+  expect(a.querySelector('.auto-tag').title).toBe('Placed automatically')
+  expect(a.querySelector('.rep').getAttribute('aria-label')).toBe('Repeats')
+  expect(root.querySelector('.fo-cap').textContent).toBe('15m free')
+  expect(root.querySelector('.sum').textContent).toContain('(1h 45m placed)')
+  expect(Object.keys(s.getDoc().todos)).toHaveLength(1)
+})
+const minutes = (m) => (m / 60) * 44
+
+test('no Focus time: auto routines wait in the panel with a note', () => {
+  const { root, review, id } = routineDay({ focus: false })
+  const chip = root.querySelector(`.tray .chip[data-id="${id(review)}"]`)
+  expect(chip.querySelector('.chip-note').textContent).toBe('No Focus time today')
+})
+
+test('no room left in Focus time: the note says so', () => {
+  const { s, root, id } = routineDay()
+  s.addTodo({ name: 'Big', hours: 1.5, due: '2026-12-22', planned: DAY, start: 1110 })
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  const notes = [...root.querySelectorAll('.tray .chip-note')].map((n) => n.textContent)
+  expect(notes).toEqual(['No room in Focus time', 'No room in Focus time'])
+  expect(root.querySelector('.fo-fill')).toBeNull()
+})
+
+test('dragging an auto-placed routine stores a real start for that day', () => {
+  const { s, root, review, id } = routineDay()
+  mockRects(root)
+  const blk = root.querySelector(`.blk.td[data-id="${id(review)}"]`)
+  const y = parseFloat(blk.style.top) + 5
+  fire(blk, 'pointerdown', 200, y)
+  fire(blk, 'pointermove', 200, y + 30)
+  fire(blk, 'pointermove', 200, y + 44)
+  fire(blk, 'pointerup', 200, y + 44)
+  expect(s.getDoc().todos[id(review)]).toMatchObject({ start: 1170, routineId: review.id, date: DAY })
+})
+
+test('a past routine day left undone shows as missed, with a neutral "Missed" oval', () => {
+  const { root, review, id } = routineDay({ today: '2026-12-23' })
+  const blk = root.querySelector(`.blk.td[data-id="${id(review)}"]`)
+  expect(blk.classList.contains('missed')).toBe(true)
+  expect(blk.querySelector('.pill').textContent).toBe('Missed')
+})

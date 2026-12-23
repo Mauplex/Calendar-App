@@ -116,3 +116,21 @@ test('Done is collapsed behind a toggle and stays open across re-renders', () =>
   ;({ root } = mount(s))
   expect(root.querySelector('.trow.done')).not.toBeNull()
 })
+
+test("only today's routine days are listed (Today, or Done once checked), with ↻", () => {
+  resetTodoListState()
+  const s = createStore()
+  const r = s.addRoutine({ name: 'Review notes', hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', auto: true })
+  s.updateTodo(`r:${r.id}@2026-12-19`, { done: true }, TODAY) // yesterday's, done: not listed
+  s.addTodo({ name: 'Lab', hours: 1, due: '2026-12-22', planned: TODAY })
+  const root = document.createElement('div')
+  renderTodoList(root, { store: s, today: TODAY, mode: 'pc' })
+  const rows = [...root.querySelectorAll('.trow')]
+  expect(rows.map((x) => x.dataset.id)).toContain(`r:${r.id}@2026-12-20`)
+  expect(rows).toHaveLength(2)
+  const row = root.querySelector(`.g-today .trow[data-id="r:${r.id}@2026-12-20"]`)
+  expect(row.querySelector('.rep')).not.toBeNull()
+  s.updateTodo(`r:${r.id}@2026-12-20`, { done: true }, TODAY)
+  renderTodoList(root, { store: s, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.done-group').textContent).toContain('Done (1)')
+})
