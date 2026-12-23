@@ -40,11 +40,13 @@ function validCollection(col) {
 }
 
 // A remote doc is only trusted (merged, or replacing anything) when it has the exact shape
-// we write. exceptions is optional (merge treats a missing collection as empty).
+// we write. exceptions and routines are optional: older files have neither (merge treats a
+// missing collection as empty).
+const OPTIONAL = ['exceptions', 'routines']
 function isValidDoc(doc) {
   return isObject(doc) && doc.version === 1 && isObject(doc.todos) && isObject(doc.events) &&
-    (doc.exceptions === undefined || isObject(doc.exceptions)) &&
-    [doc.todos, doc.events, doc.exceptions ?? {}].every(validCollection)
+    OPTIONAL.every((k) => doc[k] === undefined || isObject(doc[k])) &&
+    [doc.todos, doc.events, ...OPTIONAL.map((k) => doc[k] ?? {})].every(validCollection)
 }
 
 // -> { doc, rev } | { missing: true }. Throws Error('corrupt remote') for an unreadable,

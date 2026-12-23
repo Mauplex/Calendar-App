@@ -140,6 +140,8 @@ test.each([
   ['mismatched id', JSON.stringify({ version: 1, todos: { x: { id: 'other', updatedAt: 5 } }, events: {} })],
   ['missing updatedAt', JSON.stringify({ version: 1, todos: {}, events: { e: { id: 'e' } } })],
   ['non-finite updatedAt', JSON.stringify({ version: 1, todos: {}, events: {}, exceptions: { q: { id: 'q', updatedAt: 'now' } } })],
+  ['routines is an array', JSON.stringify({ version: 1, todos: {}, events: {}, routines: [] })],
+  ['bad routine item', JSON.stringify({ version: 1, todos: {}, events: {}, routines: { r: { id: 'other', updatedAt: 1 } } })],
 ])('invalid remote shape (%s): error, never uploads, local unchanged', async (_n, body) => {
   const local = docWith(todo('y', 'Y', 15))
   const { store, fake, engine, last } = setup({ local, remote: body })
@@ -149,6 +151,14 @@ test.each([
   expect(fake.uploads).toBe(0)
   expect(fake.body).toBe(body)
   expect(store.getDoc()).toBe(local)
+})
+
+test('remote with routines is valid and they are kept', async () => {
+  const routines = { r: { id: 'r', name: 'Review notes', hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-20', until: null, auto: true, updatedAt: 3 } }
+  const { store, engine, last } = setup({ remote: JSON.stringify({ version: 1, todos: {}, events: {}, exceptions: {}, routines }) })
+  await engine.syncNow()
+  expect(last()).toBe('synced')
+  expect(store.getDoc().routines).toEqual(routines)
 })
 
 test('remote without exceptions is valid (exceptions optional)', async () => {

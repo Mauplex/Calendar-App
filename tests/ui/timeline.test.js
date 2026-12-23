@@ -75,3 +75,34 @@ test('fill: done to-dos are left alone, and nothing fitting gives []', () => {
   expect(fillFocusBlock(block, [{ start: 1080, end: 1200 }], [todo('x', 0.25, '2026-12-21')], T)).toEqual([])
   expect(fillFocusBlock(block, [], [todo('x', 3, '2026-12-21')], T)).toEqual([])
 })
+
+// Auto-scheduling routine instances into Focus time
+import { autoPlaceRoutines } from '../../src/ui/timeline.js'
+const focus = (start, end) => ({ start, end, kind: 'focus' })
+const event = (start, end) => ({ start, end, kind: 'event' })
+const inst = (id, hours, order) => ({ id, hours, order })
+
+test('auto: routines go into Focus time by routine order, then shortest, packed from the start', () => {
+  const m = autoPlaceRoutines([focus(1080, 1200)], [], [inst('b', 0.75, 2), inst('a', 0.5, 1), inst('c', 0.25, 2)])
+  expect([...m]).toEqual([['a', 1080], ['c', 1110], ['b', 1125]])
+})
+
+test('auto: works around manually placed to-dos and ordinary events, and never overlaps them', () => {
+  const m = autoPlaceRoutines(
+    [focus(1080, 1200), event(1140, 1170)],
+    [{ start: 1080, end: 1110 }],
+    [inst('a', 0.5, 1), inst('b', 0.5, 2)],
+  )
+  expect([...m]).toEqual([['a', 1110], ['b', 1170]])
+})
+
+test('auto: uses later Focus blocks when the first is full; what does not fit is left out', () => {
+  const m = autoPlaceRoutines([focus(1200, 1260), focus(480, 510)], [], [inst('a', 0.5, 1), inst('b', 1, 2), inst('c', 2, 3)])
+  expect([...m]).toEqual([['a', 480], ['b', 1200]])
+  expect(autoPlaceRoutines([event(540, 1020)], [], [inst('a', 0.5, 1)]).size).toBe(0)
+})
+
+test('auto: starts on 15-minute boundaries', () => {
+  const m = autoPlaceRoutines([focus(1085, 1200)], [], [inst('a', 0.5, 1)])
+  expect(m.get('a')).toBe(1095)
+})

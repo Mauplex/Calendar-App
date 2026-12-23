@@ -1,4 +1,4 @@
-const COLLECTIONS = ['todos', 'events', 'exceptions']
+const COLLECTIONS = ['todos', 'events', 'exceptions', 'routines']
 
 // Newer updatedAt wins. On a tie, the item whose JSON sorts higher wins,
 // so mergeDocs(a, b) and mergeDocs(b, a) always agree.

@@ -64,6 +64,36 @@ export function fillFocusBlock(block, placed, unplaced, today) {
   return out
 }
 
+// Times for routine instances that place themselves in Focus time (derived at render, never
+// written). dayOccurrences: [{start, end, kind}]; placedTodos: [{start, end}] (to-dos with a
+// time); routineInstances: [{id, hours, order}], placed by order (the routine's age), then
+// shortest first. Each goes at the earliest 15-minute boundary in the earliest Focus time block
+// where it fits without touching an ordinary event, a placed to-do or one placed before it.
+// Ones that fit nowhere are left out. -> Map(id -> start)
+export function autoPlaceRoutines(dayOccurrences, placedTodos, routineInstances) {
+  const blocks = dayOccurrences.filter((o) => o.kind === 'focus').sort((a, b) => a.start - b.start)
+  const busy = [
+    ...dayOccurrences.filter((o) => o.kind !== 'focus').map((o) => ({ start: o.start, end: o.end })),
+    ...placedTodos.map((p) => ({ start: p.start, end: p.end })),
+  ]
+  const order = [...routineInstances].sort((a, b) =>
+    a.order - b.order || a.hours - b.hours || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const out = new Map()
+  for (const r of order) {
+    const minutes = Math.round(r.hours * 60)
+    search: for (const block of blocks) {
+      for (let start = Math.ceil(block.start / 15) * 15; start + minutes <= block.end; start += 15) {
+        const span = { start, end: start + minutes }
+        if (busy.some((b) => overlapsSpan(span, b))) continue
+        busy.push(span)
+        out.set(r.id, start)
+        break search
+      }
+    }
+  }
+  return out
+}
+
 // occurrences: {start, end, kind}; todos: {hours, start: number|null} (start already effective).
 // Focus time ('focus') is summed apart from events, with the free time left in it. Both count
 // as planned time for "free after".

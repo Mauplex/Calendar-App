@@ -52,3 +52,14 @@ test('result is version 1 and does not mutate inputs', () => {
   expect(a).toEqual(aCopy)
   expect(b).toEqual(bCopy)
 })
+
+test('routines merge per item like the other collections; old docs without them merge cleanly', () => {
+  const a = { version: 1, todos: {}, events: {}, exceptions: {}, routines: { r: { id: 'r', name: 'Old', updatedAt: 1 }, s: { id: 's', updatedAt: 1 } } }
+  const b = { version: 1, todos: {}, events: {}, exceptions: {}, routines: { r: { id: 'r', name: 'New', updatedAt: 2 } } }
+  const m = mergeDocs(a, b)
+  expect(m.routines.r.name).toBe('New')
+  expect(Object.keys(m.routines).sort()).toEqual(['r', 's'])
+  const old = { version: 1, todos: {}, events: {} }
+  expect(mergeDocs(old, a).routines).toEqual(a.routines)
+  expect(mergeDocs(old, old).routines).toEqual({})
+})
