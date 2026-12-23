@@ -178,11 +178,23 @@ export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
   })
 }
 
+// A new To-do time block: time reserved for working on to-dos, 6-8 PM on weekdays (all editable).
+export const FOCUS_PRESET = Object.freeze({
+  kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: Object.freeze({ kind: 'weekdays', days: [] }),
+})
+const FOCUS_TITLE = 'To-do time'
+const formTitle = (editing, kind) =>
+  `${editing ? 'Edit' : 'New'} ${kind === 'focus' ? 'To-do time' : 'event'}`
+
 // For a repeating event the form asks for the scope: 'day' (this day only, the default) or
 // 'later' (this day and later). Repeat and Until apply to the series, so 'day' hides them.
-export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDelete }) {
+// The Event | To-do time choice is also the series', so 'day' hides it too.
+// preset gives a new event's starting values (FOCUS_PRESET for "+ To-do time").
+export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSave, onDelete }) {
   const repeating = !!event && event.repeat.kind !== 'none'
-  const repeat = event?.repeat ?? { kind: 'none', days: [] }
+  const init = event ?? preset ?? null
+  const repeat = init?.repeat ?? { kind: 'none', days: [] }
+  let kind = init?.kind === 'focus' ? 'focus' : 'event'
   const day = occurrenceDate ?? defaultDay
   const toggles = DOW.map((d, i) =>
     `<button type="button" class="dow-toggle" data-dow="${i}" aria-pressed="${repeat.days?.includes(i) ? 'true' : 'false'}">${d}</button>`).join('')
@@ -191,13 +203,18 @@ export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDel
       `<label class="check"><input type="radio" name="scope" value="day" checked> This day only</label>` +
       `<label class="check"><input type="radio" name="scope" value="later"> This day and later</label></div>`
     : ''
+  const kindBtn = (k, label) =>
+    `<button type="button" class="kind-btn" data-kind="${k}" aria-pressed="${kind === k}">${label}</button>`
   const { dlg, close } = openDialog(
-    `<form class="sheet-form" novalidate><h2>${event ? 'Edit event' : 'New event'}</h2>` +
+    `<form class="sheet-form" novalidate><h2>${formTitle(!!event, kind)}</h2>` +
+    `<div class="kind-seg" role="group" aria-label="Kind"${repeating ? ' hidden' : ''}>` +
+    kindBtn('event', 'Event') + kindBtn('focus', 'To-do time') + `</div>` +
     scopeHtml +
-    `<label>Title<input name="title" type="text" value="${escapeHtml(event?.title ?? '')}" autocomplete="off"></label>` +
+    `<label>Title<input name="title" type="text" value="${escapeHtml(init?.title ?? '')}" autocomplete="off"` +
+    `${kind === 'focus' ? ` placeholder="${FOCUS_TITLE}"` : ''}></label>` +
     `<div class="err" data-error="title"></div>` +
-    `<div class="pair"><label>Start<input name="start" type="time" step="900" value="${toHhmm(event?.start ?? 540)}"></label>` +
-    `<label>End<input name="end" type="time" step="900" value="${toHhmm(event?.end ?? 600)}"></label></div>` +
+    `<div class="pair"><label>Start<input name="start" type="time" step="900" value="${toHhmm(init?.start ?? 540)}"></label>` +
+    `<label>End<input name="end" type="time" step="900" value="${toHhmm(init?.end ?? 600)}"></label></div>` +
     `<div class="err" data-error="end"></div>` +
     `<div class="series"${repeating ? ' hidden' : ''}>` +
     `<label>Repeat<select name="repeat">` +
@@ -213,12 +230,22 @@ export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDel
     `<button type="button" class="btn big" data-act="cancel">Cancel</button>` +
     `<button type="submit" class="btn big primary">Save</button></div></form>`,
   )
+  const kindSeg = dlg.querySelector('.kind-seg')
+  kindSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('.kind-btn')
+    if (!b) return
+    kind = b.dataset.kind
+    for (const other of kindSeg.querySelectorAll('.kind-btn')) other.setAttribute('aria-pressed', String(other === b))
+    dlg.querySelector('h2').textContent = formTitle(!!event, kind)
+    dlg.querySelector('[name=title]').placeholder = kind === 'focus' ? FOCUS_TITLE : ''
+    clearErrors(dlg)
+  })
   const form = dlg.querySelector('form')
   const row = dlg.querySelector('.dow-row')
   const series = dlg.querySelector('.series')
   const scope = () => (repeating ? form.querySelector('[name=scope]:checked').value : undefined)
   form.addEventListener('change', (e) => {
-    if (e.target.name === 'scope') series.hidden = scope() === 'day'
+    if (e.target.name === 'scope') series.hidden = kindSeg.hidden = scope() === 'day'
   })
   form.elements.repeat.addEventListener('change', () => { row.hidden = form.elements.repeat.value !== 'days' })
   row.addEventListener('click', (e) => {
@@ -228,11 +255,12 @@ export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDel
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     clearErrors(dlg)
-    const title = form.elements.title.value.trim()
+    const title = form.elements.title.value.trim() || (kind === 'focus' ? FOCUS_TITLE : '')
     const start = toMinutes(form.elements.start.value || '00:00')
     const end = toMinutes(form.elements.end.value || '00:00')
-    const kind = form.elements.repeat.value
-    const days = kind === 'days'
+    const eventKind = kind
+    const repeatKind = form.elements.repeat.value
+    const days = repeatKind === 'days'
       ? [...row.querySelectorAll('.dow-toggle')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.dow))
       : []
     const until = form.elements.until.value || null
@@ -240,10 +268,10 @@ export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDel
     let ok = true
     if (!title) { setError(dlg, 'title', 'Give it a title'); ok = false }
     if (!(end > start)) { setError(dlg, 'end', 'End must be after start'); ok = false }
-    if (seriesShown && kind === 'days' && days.length === 0) { setError(dlg, 'days', 'Pick at least one day'); ok = false }
+    if (seriesShown && repeatKind === 'days' && days.length === 0) { setError(dlg, 'days', 'Pick at least one day'); ok = false }
     if (seriesShown && until && until < day) { setError(dlg, 'until', 'Until must be on or after the start day'); ok = false }
     if (!ok) return
-    const fields = { title, start, end, repeat: { kind, days }, until }
+    const fields = { kind: eventKind, title, start, end, repeat: { kind: repeatKind, days }, until }
     close()
     onSave(fields, scope())
   })
@@ -255,7 +283,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, onSave, onDel
       if (repeating) {
         close()
         scopeDialog('Delete this day only, or this day and all later days?', (picked) => onDelete(picked))
-      } else if (await confirmDialog('Delete this event?', 'Delete')) {
+      } else if (await confirmDialog(kind === 'focus' ? 'Delete this To-do time?' : 'Delete this event?', 'Delete')) {
         close()
         onDelete(undefined)
       }

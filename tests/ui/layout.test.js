@@ -7,6 +7,7 @@ test('phone layout: bottom bar with five buttons, no Print, header has title', (
     mode: 'phone', title: 'December 2026', status: 'Synced',
     onPrev: () => calls.push('prev'), onNext: () => calls.push('next'), onToday: () => calls.push('today'),
     onAddTodo: () => calls.push('todo'), onAddEvent: () => calls.push('event'), onPrint: () => calls.push('print'),
+    onAddFocus: () => calls.push('focus'),
   })
   expect(content.classList.contains('content')).toBe(true)
   expect(root.querySelector('.top .title').textContent).toBe('December 2026')
@@ -111,4 +112,17 @@ test('gear button opens Appearance on PC and phone, only when onAppearance is gi
     renderLayout(plain, { mode, title: 'T', onAddTodo() {}, onAddEvent() {} })
     expect(plain.querySelector('.gear')).toBeNull()
   }
+})
+
+test('PC toolbar has + To-do time right after + Event; the phone bottom bar keeps five buttons', () => {
+  const root = document.createElement('div')
+  const calls = []
+  renderLayout(root, { mode: 'pc', title: 'T', onAddTodo() {}, onAddEvent() {}, onAddFocus: () => calls.push('focus') })
+  const acts = [...root.querySelectorAll('.bar [data-act]')].map((b) => b.dataset.act)
+  expect(acts.slice(acts.indexOf('event'), acts.indexOf('event') + 2)).toEqual(['event', 'focus'])
+  expect(root.querySelector('[data-act="focus"]').textContent).toBe('+ To-do time')
+  root.querySelector('[data-act="focus"]').click()
+  expect(calls).toEqual(['focus'])
+  renderLayout(root, { mode: 'pc', title: 'T' })
+  expect(root.querySelector('[data-act="focus"]')).toBeNull()
 })

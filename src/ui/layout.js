@@ -38,7 +38,7 @@ export function setStatus(root, label, onClick, shortLabel) {
 export function renderLayout(
   root,
   {
-    mode, title, onPrev, onNext, onToday, onAddTodo, onAddEvent, onPrint, onBack,
+    mode, title, onPrev, onNext, onToday, onAddTodo, onAddEvent, onAddFocus, onPrint, onBack,
     status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance,
   },
 ) {
@@ -53,6 +53,8 @@ export function renderLayout(
     stepButtons +
     `<button class="btn" data-act="todo">+ To-do</button>` +
     `<button class="btn" data-act="event">+ Event</button>`
+  // + To-do time only fits the PC toolbar; the phone day view has its own button.
+  const focusButton = onAddFocus && !phone ? `<button class="btn" data-act="focus">+ To-do time</button>` : ''
   const back = onBack ? `<button class="btn" data-act="back">‹ Month</button>` : ''
   const statusHtml = '<span class="status"></span>'
   // Calendar | To-dos switch. The day view counts as Calendar.
@@ -77,7 +79,7 @@ export function renderLayout(
       `<main class="content"></main><nav class="bottom${onPrev ? '' : ' two'}">${navButtons}</nav></div>`
     : `<div class="app ${mode}">` +
       `<header class="top"><span class="lhs">${seg}${back}${titleHtml}</span>` +
-      `<span class="bar">${statusHtml}${navButtons}` +
+      `<span class="bar">${statusHtml}${navButtons}${focusButton}` +
       (onPrint ? `<button class="btn" data-act="print">Print month</button>` : '') +
       `${gear}</span></header><main class="content"></main></div>`
 
@@ -85,7 +87,7 @@ export function renderLayout(
 
   const actions = {
     prev: onPrev, next: onNext, today: onToday,
-    todo: onAddTodo, event: onAddEvent, print: onPrint, back: onBack, appearance: onAppearance,
+    todo: onAddTodo, event: onAddEvent, focus: onAddFocus, print: onPrint, back: onBack, appearance: onAppearance,
   }
   root.querySelector('.app').addEventListener('click', (e) => {
     const segBtn = e.target.closest('.top .seg [data-view]')

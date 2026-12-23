@@ -1,7 +1,7 @@
 import { openLocalDb } from './storage/localDb.js'
 import { createStore, emptyDoc, effectivePlanned } from './model/store.js'
 import { formValuesFor, saveEventEdit, deleteEventEdit } from './model/eventEdits.js'
-import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet } from './ui/forms.js'
+import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet, FOCUS_PRESET } from './ui/forms.js'
 import { loadAppearance, saveAppearance, applyAppearance } from './ui/appearance.js'
 import { showToast } from './ui/toast.js'
 import { todayKey, addDays, parseKey } from './lib/dates.js'
@@ -109,14 +109,18 @@ function editTodoFlow(id) {
   })
 }
 
-function addEventFlow() {
+// preset: FOCUS_PRESET for "+ To-do time" (the form can still switch to Event).
+function addEventFlow(preset) {
   const day = defaultDay()
   openEventForm({
     defaultDay: day,
+    preset,
     onSave: (fields, scope) => saveEventEdit(store, null, fields, scope, day, Date.now()),
     onDelete: () => {},
   })
 }
+
+const addFocusFlow = () => addEventFlow(FOCUS_PRESET)
 
 // Edit an existing event occurrence (opened from the day view). The form starts from that
 // day's values, so a day that already has its own changes keeps them.
@@ -196,7 +200,8 @@ function renderDay(today) {
     onNext: () => openDay(addDays(day, 1)),
     onToday: () => openDay(today),
     onAddTodo: addTodoFlow,
-    onAddEvent: addEventFlow,
+    onAddEvent: () => addEventFlow(),
+    onAddFocus: addFocusFlow,
     status: statusLabel(),
     statusShort: statusShort(),
     onStatusClick: statusClick(),
@@ -213,6 +218,7 @@ function renderDay(today) {
       if (event && !event.deleted) editEventFlow(event, date)
     },
     onToggleDone: toggleDone,
+    onAddFocus: addFocusFlow,
   })
 }
 
@@ -226,7 +232,8 @@ function renderTodos(today) {
     title: 'To-dos',
     ...viewOptions(),
     onAddTodo: addTodoFlow,
-    onAddEvent: addEventFlow,
+    onAddEvent: () => addEventFlow(),
+    onAddFocus: addFocusFlow,
     status: statusLabel(),
     statusShort: statusShort(),
     onStatusClick: statusClick(),
@@ -279,7 +286,8 @@ function render() {
       showMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1)
     },
     onAddTodo: addTodoFlow,
-    onAddEvent: addEventFlow,
+    onAddEvent: () => addEventFlow(),
+    onAddFocus: addFocusFlow,
     ...(phone ? {} : { onPrint: () => printMonth(store, state.year, state.month0, today) }),
     status: statusLabel(),
     statusShort: statusShort(),

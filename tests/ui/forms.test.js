@@ -1,4 +1,4 @@
-import { openTodoForm, openEventForm, confirmDialog } from '../../src/ui/forms.js'
+import { openTodoForm, openEventForm, confirmDialog, FOCUS_PRESET } from '../../src/ui/forms.js'
 
 const q = (sel) => document.querySelector(sel)
 const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
@@ -81,7 +81,7 @@ test('new event saves minutes and repeat days', () => {
   click(q('[data-dow="3"]'))
   submit()
   expect(onSave).toHaveBeenCalledWith(
-    { title: 'Gym', start: 570, end: 645, repeat: { kind: 'days', days: [1, 3] }, until: null }, undefined)
+    { kind: 'event', title: 'Gym', start: 570, end: 645, repeat: { kind: 'days', days: [1, 3] }, until: null }, undefined)
 })
 
 test('editing a repeating event: the form asks for scope; this day and later', () => {
@@ -91,7 +91,7 @@ test('editing a repeating event: the form asks for scope; this day and later', (
   q('[name=scope][value=later]').dispatchEvent(new Event('change', { bubbles: true }))
   submit()
   expect(onSave).toHaveBeenCalledWith(
-    { title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, until: null }, 'later')
+    { kind: 'event', title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, until: null }, 'later')
   expect(q('dialog')).toBeNull()
 })
 
@@ -242,4 +242,61 @@ test('appearance sheet: two switches, picks apply at once, Done closes', () => {
   expect(skins.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
   dlg.querySelector('[data-act="done"]').click()
   expect(document.querySelector('dialog.sheet')).toBeNull()
+})
+
+// To-do time
+const kindBtn = (k) => q(`.kind-seg [data-kind="${k}"]`)
+
+test('event form starts with an Event | To-do time choice; a new event defaults to Event', () => {
+  openEventForm({ defaultDay: '2026-12-21', onSave() {}, onDelete() {} })
+  const seg = q('.kind-seg')
+  expect(seg.compareDocumentPosition(q('[name=title]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect([...seg.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Event', 'To-do time'])
+  expect(kindBtn('event').getAttribute('aria-pressed')).toBe('true')
+  expect(kindBtn('focus').getAttribute('aria-pressed')).toBe('false')
+  expect(q('dialog h2').textContent).toBe('New event')
+})
+
+test('the To-do time preset: 6-8 PM on weekdays, all editable; blank title saves as To-do time', () => {
+  const onSave = vi.fn()
+  openEventForm({ defaultDay: '2026-12-21', preset: FOCUS_PRESET, onSave, onDelete() {} })
+  expect(kindBtn('focus').getAttribute('aria-pressed')).toBe('true')
+  expect(q('dialog h2').textContent).toBe('New To-do time')
+  expect(q('[name=title]').value).toBe('To-do time')
+  expect(q('[name=start]').value).toBe('18:00')
+  expect(q('[name=end]').value).toBe('20:00')
+  expect(q('[name=repeat]').value).toBe('weekdays')
+  setVal('[name=title]', '  ')
+  setVal('[name=end]', '19:30')
+  submit()
+  expect(onSave).toHaveBeenCalledWith(
+    { kind: 'focus', title: 'To-do time', start: 1080, end: 1170, repeat: { kind: 'weekdays', days: [] }, until: null }, undefined)
+})
+
+test('switching the choice changes the kind saved; an event still needs a title', () => {
+  const onSave = vi.fn()
+  openEventForm({ defaultDay: '2026-12-21', preset: FOCUS_PRESET, onSave, onDelete() {} })
+  click(kindBtn('event'))
+  expect(kindBtn('event').getAttribute('aria-pressed')).toBe('true')
+  expect(q('dialog h2').textContent).toBe('New event')
+  setVal('[name=title]', '')
+  submit()
+  expect(q('dialog').textContent).toContain('Give it a title')
+  click(kindBtn('focus'))
+  submit()
+  expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'focus', title: 'To-do time' })
+})
+
+test('editing a repeating To-do time: the choice belongs to the series, so This day only hides it', () => {
+  const onSave = vi.fn()
+  const focus = { ...ev, kind: 'focus', title: 'To-do time', start: 1080, end: 1200 }
+  openEventForm({ event: focus, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave, onDelete() {} })
+  expect(q('dialog h2').textContent).toBe('Edit To-do time')
+  expect(q('.kind-seg').hidden).toBe(true)
+  q('[name=scope][value=later]').checked = true
+  q('[name=scope][value=later]').dispatchEvent(new Event('change', { bubbles: true }))
+  expect(q('.kind-seg').hidden).toBe(false)
+  expect(kindBtn('focus').getAttribute('aria-pressed')).toBe('true')
+  submit()
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ kind: 'focus' }), 'later')
 })
