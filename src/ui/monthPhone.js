@@ -1,8 +1,8 @@
 import { formatDuration } from '../lib/dates.js'
-import { monthGrid, parseKey, formatRange } from '../lib/dates.js'
+import { monthGrid, parseKey } from '../lib/dates.js'
 import { urgency } from '../model/urgency.js'
 import { occurrencesOn } from '../model/recurrence.js'
-import { chipHtml, escapeHtml } from './chip.js'
+import { chipHtml, escapeHtml, eventLineHtml } from './chip.js'
 import { holidayOn } from '../lib/holidays.js'
 import { holidayArt } from './holidayArt.js'
 
@@ -39,7 +39,7 @@ function selectedHtml(store, day, today) {
   const total = todos.reduce((sum, t) => sum + t.hours, 0)
   const holiday = holidayOn(day)
   const events = occurrencesOn(store.getDoc(), day)
-    .map((o) => `<div class="evl">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`).join('')
+    .map(eventLineHtml).join('')
   return (
     `<div class="sel-head"><h2>${DAY_NAMES[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}</h2>` +
     `${total > 0 ? `<span class="tot">${formatDuration(total)}</span>` : ''}` +

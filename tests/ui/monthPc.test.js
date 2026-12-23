@@ -68,3 +68,14 @@ test("Dec 31 shows New Year's Eve with its own art; joined names use the Eve's c
   expect(cell.style.getPropertyValue('--hc')).toBe('#e2b714')
   expect(cell.querySelector('.art svg')).not.toBeNull()
 })
+
+test('To-do time shows as its own month line style', () => {
+  const s = createStore()
+  s.addEvent({ title:'Work', start:540, end:1020, repeat:{ kind:'daily', days:[] }, from:'2026-12-01', until:null })
+  s.addEvent({ kind:'focus', title:'To-do time', start:1080, end:1200, repeat:{ kind:'weekdays', days:[] }, from:'2026-12-01', until:null })
+  const root = document.createElement('div')
+  renderMonthPc(root, { store:s, year:2026, month0:11, today:'2026-12-20', onOpenDay(){}, onEditTodo(){}, onMoveTodo(){} })
+  const lines = [...root.querySelectorAll('[data-day="2026-12-21"] .evl')]
+  expect(lines.map((l) => [l.className, l.textContent])).toEqual([['evl', 'Work 9–5'], ['evl fo', 'To-do time 6–8']])
+  expect(root.querySelectorAll('[data-day="2026-12-20"] .evl.fo')).toHaveLength(0) // Sunday
+})

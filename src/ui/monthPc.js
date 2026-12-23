@@ -1,7 +1,7 @@
 import { formatDuration } from '../lib/dates.js'
-import { monthGrid, formatRange } from '../lib/dates.js'
+import { monthGrid } from '../lib/dates.js'
 import { occurrencesOn } from '../model/recurrence.js'
-import { chipHtml, escapeHtml } from './chip.js'
+import { chipHtml, escapeHtml, eventLineHtml } from './chip.js'
 import { attachDrag, inRect, lift } from './drag.js'
 import { holidayOn } from '../lib/holidays.js'
 import { holidayArt } from './holidayArt.js'
@@ -22,7 +22,7 @@ function cellHtml(key, store, today, month0) {
   const cls = (key === today ? ' today' : key < today ? ' past' : '') +
     (Number(key.slice(5, 7)) - 1 !== month0 ? ' out' : '') + (art ? ' holiday' : '')
   const events = occurrencesOn(store.getDoc(), key)
-    .map((o) => `<div class="evl">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`)
+    .map(eventLineHtml)
     .join('')
   const chips = todos.map((t) => chipHtml(t, key, today)).join('')
   return (

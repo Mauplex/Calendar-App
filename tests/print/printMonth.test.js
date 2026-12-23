@@ -51,3 +51,12 @@ test('holiday names print in their cells, without art', () => {
   expect(el.querySelector('[data-day="2026-12-31"] .phol').textContent).toBe("New Year's Eve")
   expect(el.querySelectorAll('.phol')).toHaveLength(2)
 })
+
+test('To-do time prints as its own, distinguishable line', () => {
+  const s = createStore()
+  s.addEvent({ kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  const el = buildPrintMonth(s, 2026, 11, '2026-12-01')
+  const line = el.querySelector('[data-day="2026-12-21"] .evl')
+  expect(line.className).toBe('evl fo')
+  expect(line.textContent).toBe('To-do time 6–8')
+})
