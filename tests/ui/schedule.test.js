@@ -101,3 +101,20 @@ describe('lanes', () => {
     expect(lanes([{ start: 540, end: 600 }, { start: 600, end: 660 }])).toEqual([{ lane: 0, of: 1 }, { lane: 0, of: 1 }])
   })
 })
+
+import { scheduleRoutines, routineWeeklyMinutes } from '../../src/ui/schedule.js'
+test('routines in the week: ones with days to come, by name; weekly minutes by rule', () => {
+  const r = (id, name, extra) => ({ id, name, hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', until: null, auto: true, updatedAt: 1, ...extra })
+  const doc = { version: 1, todos: {}, events: {}, routines: {
+    a: r('a', 'Review notes'),
+    b: r('b', 'Practice drills', { hours: 0.75, repeat: { kind: 'weekdays', days: [] } }),
+    c: r('c', 'Gone', { deleted: true }),
+    d: r('d', 'Ended', { until: '2026-12-22' }),
+    e: r('e', 'Weekend only, ends Sunday', { repeat: { kind: 'days', days: [0, 6] }, until: '2026-12-25' }), // no weekend day left
+    f: r('f', 'Starts later', { from: '2027-01-04' }),
+  } }
+  expect(scheduleRoutines(doc, '2026-12-23').map((x) => x.id)).toEqual(['b', 'a', 'f'])
+  expect(scheduleRoutines({ version: 1, todos: {}, events: {} }, '2026-12-23')).toEqual([])
+  expect(routineWeeklyMinutes(doc.routines.a)).toBe(210)
+  expect(routineWeeklyMinutes(doc.routines.b)).toBe(225)
+})

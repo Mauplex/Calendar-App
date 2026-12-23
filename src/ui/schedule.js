@@ -120,3 +120,15 @@ export function lanes(blocks) {
   if (cluster.length) close()
   return out
 }
+
+// Minutes a routine takes up in a week, by its rule.
+export function routineWeeklyMinutes(routine) {
+  return Math.round(routine.hours * 60) * ruleDays(routine.repeat).length
+}
+
+// Routines that still have days to come (today on), by name.
+export function scheduleRoutines(doc, today) {
+  return Object.values(doc.routines || {})
+    .filter((r) => !r.deleted && nextOccurrence(r, today) !== null)
+    .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
+}
