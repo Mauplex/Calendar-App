@@ -1,0 +1,94 @@
+import { weekTemplate, daysSummary, weeklyMinutes, nextOccurrence } from '../../src/ui/schedule.js'
+
+const TODAY = '2026-12-23' // a Wednesday
+const ev = (id, extra) => ({
+  id, title: id, start: 540, end: 1020, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null, updatedAt: 1, ...extra,
+})
+const doc = (events, exceptions = {}) => ({ version: 1, todos: {}, events: Object.fromEntries(events.map((e) => [e.id, e])), exceptions })
+const ids = (day) => day.map((b) => b.series.id)
+
+describe('daysSummary', () => {
+  test('daily, weekdays and the common chosen-day shapes', () => {
+    expect(daysSummary({ kind: 'daily', days: [] })).toBe('Every day')
+    expect(daysSummary({ kind: 'weekdays', days: [] })).toBe('Weekdays')
+    expect(daysSummary({ kind: 'days', days: [1, 2, 3, 4, 5] })).toBe('Mon–Fri')
+    expect(daysSummary({ kind: 'days', days: [0, 1, 2, 3, 4, 5, 6] })).toBe('Every day')
+    expect(daysSummary({ kind: 'days', days: [5, 1, 3] })).toBe('Mon, Wed, Fri')
+    expect(daysSummary({ kind: 'days', days: [6, 0] })).toBe('Sat & Sun')
+    expect(daysSummary({ kind: 'days', days: [2, 4] })).toBe('Tue & Thu')
+    expect(daysSummary({ kind: 'days', days: [6] })).toBe('Sat')
+    expect(daysSummary({ kind: 'days', days: [1, 2, 3, 5] })).toBe('Mon–Wed, Fri')
+    expect(daysSummary({ kind: 'days', days: [5, 6, 0] })).toBe('Fri–Sun')
+  })
+})
+
+describe('weeklyMinutes', () => {
+  test('length times the days it repeats on', () => {
+    expect(weeklyMinutes(ev('w'))).toBe(5 * 480)
+    expect(weeklyMinutes(ev('d', { repeat: { kind: 'daily', days: [] }, start: 600, end: 630 }))).toBe(7 * 30)
+    expect(weeklyMinutes(ev('g', { repeat: { kind: 'days', days: [2, 4] }, start: 960, end: 1050 }))).toBe(180)
+  })
+})
+
+describe('nextOccurrence', () => {
+  test('first day on or after today (or the start, if later) it repeats, or null', () => {
+    expect(nextOccurrence(ev('w'), TODAY)).toBe('2026-12-23')
+    expect(nextOccurrence(ev('s', { repeat: { kind: 'days', days: [6] } }), TODAY)).toBe('2026-12-26')
+    expect(nextOccurrence(ev('f', { from: '2027-01-11' }), TODAY)).toBe('2027-01-11')
+    expect(nextOccurrence(ev('e', { repeat: { kind: 'days', days: [1] }, until: '2026-12-27' }), TODAY)).toBe(null)
+  })
+})
+
+describe('weekTemplate', () => {
+  test('places each series on the weekdays its rule gives, sorted by start, Sun..Sat', () => {
+    const work = ev('Work')
+    const focus = ev('fo', { kind: 'focus', title: 'To-do time', start: 1080, end: 1200 })
+    const gym = ev('Gym', { repeat: { kind: 'days', days: [2, 4] }, start: 960, end: 1050 })
+    const t = weekTemplate(doc([focus, gym, work]), TODAY)
+    expect(t.days).toHaveLength(7)
+    expect(ids(t.days[0])).toEqual([])
+    expect(ids(t.days[1])).toEqual(['Work', 'fo'])
+    expect(ids(t.days[2])).toEqual(['Work', 'Gym', 'fo'])
+    expect(t.days[2][2]).toMatchObject({ start: 1080, end: 1200, kind: 'focus', title: 'Focus time' })
+    expect(t.days[2][0]).toMatchObject({ kind: 'event', title: 'Work', date: '2026-12-29' })
+    expect(t.series.map((s) => s.id)).toEqual(['Work', 'Gym', 'fo'])
+    expect(t.totals).toEqual({ event: 5 * 480 + 180, focus: 5 * 120 })
+  })
+
+  test('single events, deleted and ended series are left out; future series are in', () => {
+    const t = weekTemplate(doc([
+      ev('once', { repeat: { kind: 'none', days: [] }, from: TODAY }),
+      ev('gone', { deleted: true }),
+      ev('ended', { until: '2026-12-22' }),
+      ev('future', { from: '2027-02-01', repeat: { kind: 'days', days: [6] } }),
+    ]), TODAY)
+    expect(t.series.map((s) => s.id)).toEqual(['future'])
+    expect(t.days[6][0].date).toBe('2027-02-06')
+  })
+
+  test('single-day changes are ignored', () => {
+    const work = ev('Work')
+    const ex = { id: 'Work@2026-12-24', eventId: 'Work', date: '2026-12-24', skip: true, updatedAt: 2 }
+    const t = weekTemplate(doc([work], { [ex.id]: ex }), TODAY)
+    expect(ids(t.days[4])).toEqual(['Work'])
+  })
+
+  test('a series split by "this day and later" shows the part active on each weekday\'s next date', () => {
+    // Split on Mon Jan 4: the old part covers this week, the new part starts later.
+    const old = ev('old', { title: 'Work', until: '2027-01-03' })
+    const neu = ev('new', { title: 'Work', from: '2027-01-04', start: 600 })
+    const t = weekTemplate(doc([old, neu]), TODAY)
+    for (const d of [1, 2, 3, 4, 5]) expect(ids(t.days[d])).toEqual(['old'])
+    expect(t.series.map((s) => s.id)).toEqual(['old'])
+    // Split today: the new part only.
+    const old2 = ev('old', { title: 'Work', until: '2026-12-22' })
+    const neu2 = ev('new', { title: 'Work', from: TODAY, start: 600 })
+    expect(ids(weekTemplate(doc([old2, neu2]), TODAY).days[1])).toEqual(['new'])
+  })
+
+  test('two different series that share a name on the same day both show', () => {
+    const a = ev('a', { title: 'Work', start: 480, end: 720 })
+    const b = ev('b', { title: 'Work', start: 960, end: 1200 })
+    expect(ids(weekTemplate(doc([a, b]), TODAY).days[3])).toEqual(['a', 'b'])
+  })
+})

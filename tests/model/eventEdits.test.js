@@ -96,3 +96,42 @@ test('edits use the latest copy of the event, not the one the form opened with',
   expect(saveEventEdit(store, event, { title: 'Job', start: 540, end: 1020, repeat: { kind: 'none', days: [] }, until: null }, undefined, '2026-12-22', 5)).toBe(true)
   expect(store.getDoc().events[event.id]).toMatchObject({ title: 'Job', from: '2026-12-23' })
 })
+
+// Schedule tab: changes apply from today on.
+import { saveFromToday, deleteFromToday } from '../../src/model/eventEdits.js'
+const TODAY = '2026-12-23'
+const weekdays = { ...daily, repeat: { kind: 'weekdays', days: [] } }
+
+test('saveFromToday splits at the next occurrence on or after today; the past is unchanged', () => {
+  const { store, event } = setup({ ...weekdays, repeat: { kind: 'days', days: [6] } })
+  expect(saveFromToday(store, event, { start: 600, end: 1080 }, TODAY, 5)).toBe(true)
+  expect(occ(store, '2026-12-19')[0]).toMatchObject({ start: 540 })
+  expect(occ(store, '2026-12-26')[0]).toMatchObject({ start: 600, end: 1080 })
+  const live = Object.values(store.getDoc().events).filter((e) => !e.deleted)
+  expect(live.map((e) => [e.from, e.until])).toEqual([['2026-12-01', '2026-12-25'], ['2026-12-26', null]])
+})
+
+test('saveFromToday edits a series that starts in the future in place', () => {
+  const { store, event } = setup({ ...weekdays, from: '2027-01-11' })
+  saveFromToday(store, event, { title: 'Spring classes' }, TODAY, 5)
+  const live = Object.values(store.getDoc().events).filter((e) => !e.deleted)
+  expect(live).toHaveLength(1)
+  expect(live[0]).toMatchObject({ id: event.id, title: 'Spring classes', from: '2027-01-11' })
+})
+
+test('deleteFromToday ends the series before its next occurrence, or deletes a future one', () => {
+  const { store, event } = setup(weekdays)
+  deleteFromToday(store, event, TODAY, 5)
+  expect(occ(store, '2026-12-22')).toHaveLength(1)
+  expect(occ(store, TODAY)).toHaveLength(0)
+  const f = setup({ ...weekdays, from: '2027-01-11' })
+  deleteFromToday(f.store, f.event, TODAY, 5)
+  expect(f.store.getDoc().events[f.event.id].deleted).toBe(true)
+})
+
+test('from-today edits return false when the series is gone', () => {
+  const { store, event } = setup(weekdays)
+  store.putEvent({ ...store.getDoc().events[event.id], deleted: true })
+  expect(saveFromToday(store, event, { start: 600 }, TODAY, 5)).toBe(false)
+  expect(deleteFromToday(store, event, TODAY, 5)).toBe(false)
+})

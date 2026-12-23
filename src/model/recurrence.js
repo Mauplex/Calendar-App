@@ -94,3 +94,15 @@ export function deleteThisAndLater(event, dayKey, now) {
   if (dayKey <= event.from) return { ...event, deleted: true, updatedAt: now }
   return { ...event, until: addDays(dayKey, -1), updatedAt: now }
 }
+
+// The first day on or after today (or the series' start, if later) that the series falls on,
+// by its rule; null when it has no such day left.
+export function nextOccurrence(series, today) {
+  const first = series.from > today ? series.from : today
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(first, i)
+    if (series.until && d > series.until) return null
+    if (occursOn(series, d)) return d
+  }
+  return null
+}

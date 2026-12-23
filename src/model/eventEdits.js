@@ -1,4 +1,4 @@
-import { occurrencesOn, editThisDay, skipThisDay, editThisAndLater, deleteThisAndLater } from './recurrence.js'
+import { occurrencesOn, editThisDay, skipThisDay, editThisAndLater, deleteThisAndLater, nextOccurrence } from './recurrence.js'
 
 // Applies event-form edits to the store. scope is 'day' (this day only) or 'later'
 // (this day and later) for a repeating event, and undefined otherwise.
@@ -46,5 +46,27 @@ export function deleteEventEdit(store, event, scope, occurrenceDate, now) {
   if (current.repeat.kind === 'none') store.putEvent({ ...current, deleted: true })
   else if (scope === 'day') store.putException(skipThisDay(current, occurrenceDate, now))
   else store.putEvent(deleteThisAndLater(current, occurrenceDate, now))
+  return true
+}
+
+// Schedule tab edits apply from today on: a series that has started is split at its next day on
+// or after today ("this day and later"); one that starts later is changed in place.
+const splitDay = (series, today) => nextOccurrence(series, today) ?? today
+
+export function saveFromToday(store, series, fields, today, now) {
+  const current = liveEvent(store, series)
+  if (!current) return false
+  if (current.from >= today) {
+    store.putEvent({ ...current, ...fields, updatedAt: now })
+    return true
+  }
+  return saveEventEdit(store, current, fields, 'later', splitDay(current, today), now)
+}
+
+export function deleteFromToday(store, series, today, now) {
+  const current = liveEvent(store, series)
+  if (!current) return false
+  if (current.from >= today) store.putEvent({ ...current, deleted: true, updatedAt: now })
+  else store.putEvent(deleteThisAndLater(current, splitDay(current, today), now))
   return true
 }
