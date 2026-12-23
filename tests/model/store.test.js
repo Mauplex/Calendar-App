@@ -98,3 +98,49 @@ test('a throwing subscriber is logged and does not stop the others', () => {
   expect(err).toHaveBeenCalled()
   err.mockRestore()
 })
+
+describe('doneAt, actual time, and the progress collections', () => {
+  test('checking off stamps doneAt (today) and keeps actualMinutes; unchecking clears both', () => {
+    const s = createStore(undefined, { now })
+    const td = s.addTodo({ name: 'A', hours: 1, due: '2026-12-25', planned: '2026-12-20' })
+    s.updateTodo(td.id, { done: true, actualMinutes: 75 }, '2026-12-22')
+    expect(s.getDoc().todos[td.id]).toMatchObject({ done: true, doneAt: '2026-12-22', actualMinutes: 75, planned: '2026-12-22' })
+    // A later edit of a done to-do keeps its doneAt.
+    s.updateTodo(td.id, { name: 'B' }, '2026-12-24')
+    expect(s.getDoc().todos[td.id].doneAt).toBe('2026-12-22')
+    s.updateTodo(td.id, { done: false }, '2026-12-24')
+    expect(s.getDoc().todos[td.id]).toMatchObject({ done: false, doneAt: null, actualMinutes: null })
+  })
+
+  test('done from the form (no actual time): doneAt set, actualMinutes null', () => {
+    const s = createStore(undefined, { now })
+    const td = s.addTodo({ name: 'A', hours: 1, due: '2026-12-25', planned: '2026-12-23' })
+    s.updateTodo(td.id, { done: true }, '2026-12-23')
+    expect(s.getDoc().todos[td.id]).toMatchObject({ doneAt: '2026-12-23', actualMinutes: null })
+  })
+
+  test('a routine instance checked off carries doneAt and actualMinutes', () => {
+    const s = createStore(undefined, { now })
+    const r = s.addRoutine({ name: 'Read', hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-20' })
+    const id = `r:${r.id}@2026-12-21`
+    s.updateTodo(id, { done: true, actualMinutes: 30 }, '2026-12-23')
+    expect(s.getDoc().todos[id]).toMatchObject({ done: true, doneAt: '2026-12-23', actualMinutes: 30, routineId: r.id })
+  })
+
+  test('emptyDoc has the new collections; an old doc without them still works', () => {
+    expect(emptyDoc()).toMatchObject({ habits: {}, habitChecks: {}, rewards: {}, ledger: {} })
+    const s = createStore({ version: 1, todos: {}, events: {} }, { now })
+    const rw = s.addReward({ name: ' Movie night ', cost: 120 })
+    expect(rw).toMatchObject({ name: 'Movie night', cost: 120 })
+    expect(() => s.addReward({ name: 'x', cost: 0 })).toThrow()
+    s.putReward({ ...rw, name: 'Pizza' })
+    expect(s.getDoc().rewards[rw.id].name).toBe('Pizza')
+    const l = s.addLedger({ kind: 'reward', cost: 120, at: '2026-12-23', ref: rw.id, label: 'Pizza' })
+    expect(s.getDoc().ledger[l.id]).toMatchObject({ kind: 'reward', cost: 120, at: '2026-12-23', ref: rw.id })
+    expect(() => s.addLedger({ kind: 'nope', cost: 1, at: '2026-12-23' })).toThrow()
+    s.deleteLedger(l.id)
+    expect(s.getDoc().ledger[l.id].deleted).toBe(true)
+    s.deleteReward(rw.id)
+    expect(s.getDoc().rewards[rw.id].deleted).toBe(true)
+  })
+})

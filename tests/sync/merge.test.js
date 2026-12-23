@@ -63,3 +63,17 @@ test('routines merge per item like the other collections; old docs without them 
   expect(mergeDocs(old, a).routines).toEqual(a.routines)
   expect(mergeDocs(old, old).routines).toEqual({})
 })
+
+test('habits, habitChecks, rewards and ledger merge per item; missing in old docs', () => {
+  const col = (id, extra) => ({ [id]: { id, updatedAt: 1, ...extra } })
+  const a = { version: 1, todos: {}, events: {}, habits: col('h', { name: 'A' }), habitChecks: col('h@2026-12-23', { done: true }), rewards: col('r', {}), ledger: col('l', { cost: 5 }) }
+  const b = { version: 1, todos: {}, events: {}, habits: { h: { id: 'h', name: 'B', updatedAt: 2 } }, ledger: { l: { id: 'l', cost: 5, deleted: true, updatedAt: 3 } } }
+  const m = mergeDocs(a, b)
+  expect(m.habits.h.name).toBe('B')
+  expect(m.habitChecks['h@2026-12-23'].done).toBe(true)
+  expect(m.rewards.r).toBeTruthy()
+  expect(m.ledger.l.deleted).toBe(true)
+  expect(mergeDocs(a, b)).toEqual(mergeDocs(b, a))
+  const old = { version: 1, todos: {}, events: {} }
+  expect(mergeDocs(old, old)).toMatchObject({ habits: {}, habitChecks: {}, rewards: {}, ledger: {} })
+})

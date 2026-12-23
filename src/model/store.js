@@ -1,7 +1,30 @@
 import { todayKey } from '../lib/dates.js'
 import { routineInstancesOn, instanceFor } from './routines.js'
+import { PARTS, checkId, habitsOf, reorderHabits } from './habits.js'
 
-export const emptyDoc = () => ({ version: 1, todos: {}, events: {}, exceptions: {}, routines: {} })
+export const emptyDoc = () => ({
+  version: 1, todos: {}, events: {}, exceptions: {}, routines: {}, habits: {}, habitChecks: {}, rewards: {}, ledger: {},
+})
+
+export const LEDGER_KINDS = ['reward', 'freeze', 'pass', 'boost', 'unlock']
+
+// Checking off stamps the day it was done (doneAt); unchecking clears it and the actual time.
+function stampDone(old, patch, today) {
+  if (patch.done === true && !old.done) {
+    return { ...patch, doneAt: patch.doneAt ?? today, actualMinutes: patch.actualMinutes ?? null }
+  }
+  if (patch.done === false && old.done) return { ...patch, doneAt: null, actualMinutes: null }
+  return patch
+}
+
+const cleanName = (name) => {
+  if (typeof name !== 'string' || name.trim() === '') throw new Error('name required')
+  return name.trim()
+}
+const validCost = (cost) => {
+  if (!Number.isInteger(cost) || cost <= 0) throw new Error('cost must be a positive whole number')
+  return cost
+}
 
 // Roll-forward is derived at read time, never written as an edit.
 // A routine's to-do (routineId) belongs to its own day and never rolls forward.
@@ -67,8 +90,9 @@ export function createStore(doc = emptyDoc(), { now = () => Date.now() } = {}) {
       return todo
     },
     getTodo,
-    updateTodo(id, patch, today = todayKey()) {
+    updateTodo(id, rawPatch, today = todayKey()) {
       const old = liveTodo(id)
+      const patch = stampDone(old, rawPatch, today)
       if (old.routineId && patch.planned !== undefined && patch.planned !== old.date) {
         // Moved to another day: it becomes a standalone to-do there, and that day's instance goes.
         const { id: _id, routineId: _r, date: _d, virtual: _v, ...rest } = { ...old, ...patch }
@@ -118,6 +142,60 @@ export function createStore(doc = emptyDoc(), { now = () => Date.now() } = {}) {
       if (old) put('routines', { ...old, deleted: true, updatedAt: now() })
     },
     routineFor: liveRoutine,
+
+    // Morning / Night routine habits and their per-day checks.
+    addHabit({ name, part }, today = todayKey()) {
+      if (!PARTS.includes(part)) throw new Error('part must be morning or night')
+      const list = habitsOf(current, part)
+      const order = list.length ? Math.max(...list.map((h) => h.order ?? 0)) + 1 : 0
+      const habit = { id: crypto.randomUUID(), name: cleanName(name), part, order, since: today, updatedAt: now() }
+      put('habits', habit)
+      return habit
+    },
+    renameHabit(id, name) {
+      const old = current.habits?.[id]
+      if (old && !old.deleted) put('habits', { ...old, name: cleanName(name), updatedAt: now() })
+    },
+    moveHabit(id, dir) {
+      const old = current.habits?.[id]
+      if (!old || old.deleted) return
+      for (const { id: hid, order } of reorderHabits(habitsOf(current, old.part), id, dir)) {
+        put('habits', { ...current.habits[hid], order, updatedAt: now() })
+      }
+    },
+    deleteHabit(id) {
+      const old = current.habits?.[id]
+      if (old) put('habits', { ...old, deleted: true, updatedAt: now() })
+    },
+    setHabitCheck(habitId, date, done) {
+      put('habitChecks', { id: checkId(habitId, date), habitId, date, done: !!done, updatedAt: now() })
+    },
+
+    // The reward shop and the Commitment Points ledger (spending is derived from it).
+    addReward({ name, cost }) {
+      const reward = { id: crypto.randomUUID(), name: cleanName(name), cost: validCost(cost), updatedAt: now() }
+      put('rewards', reward)
+      return reward
+    },
+    putReward(reward) {
+      put('rewards', { ...reward, name: cleanName(reward.name), cost: validCost(reward.cost), updatedAt: now() })
+    },
+    deleteReward(id) {
+      const old = current.rewards?.[id]
+      if (old) put('rewards', { ...old, deleted: true, updatedAt: now() })
+    },
+    addLedger({ kind, cost, at, ref, label }) {
+      if (!LEDGER_KINDS.includes(kind)) throw new Error(`unknown ledger kind: ${kind}`)
+      const entry = { id: crypto.randomUUID(), kind, cost: validCost(cost), at, updatedAt: now() }
+      if (ref !== undefined) entry.ref = ref
+      if (label !== undefined) entry.label = label
+      put('ledger', entry)
+      return entry
+    },
+    deleteLedger(id) {
+      const old = current.ledger?.[id]
+      if (old) put('ledger', { ...old, deleted: true, updatedAt: now() })
+    },
 
     addEvent(fields) {
       const event = { ...fields, id: crypto.randomUUID(), updatedAt: now() }

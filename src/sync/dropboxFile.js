@@ -40,9 +40,9 @@ function validCollection(col) {
 }
 
 // A remote doc is only trusted (merged, or replacing anything) when it has the exact shape
-// we write. exceptions and routines are optional: older files have neither (merge treats a
-// missing collection as empty).
-const OPTIONAL = ['exceptions', 'routines']
+// we write. Every collection after todos and events is optional: older files lack them (merge
+// treats a missing collection as empty).
+const OPTIONAL = ['exceptions', 'routines', 'habits', 'habitChecks', 'rewards', 'ledger']
 function isValidDoc(doc) {
   return isObject(doc) && doc.version === 1 && isObject(doc.todos) && isObject(doc.events) &&
     OPTIONAL.every((k) => doc[k] === undefined || isObject(doc[k])) &&

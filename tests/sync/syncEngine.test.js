@@ -142,6 +142,10 @@ test.each([
   ['non-finite updatedAt', JSON.stringify({ version: 1, todos: {}, events: {}, exceptions: { q: { id: 'q', updatedAt: 'now' } } })],
   ['routines is an array', JSON.stringify({ version: 1, todos: {}, events: {}, routines: [] })],
   ['bad routine item', JSON.stringify({ version: 1, todos: {}, events: {}, routines: { r: { id: 'other', updatedAt: 1 } } })],
+  ['habits is an array', JSON.stringify({ version: 1, todos: {}, events: {}, habits: [] })],
+  ['bad habit check', JSON.stringify({ version: 1, todos: {}, events: {}, habitChecks: { 'a@2026-12-23': { id: 'x', updatedAt: 1 } } })],
+  ['bad reward', JSON.stringify({ version: 1, todos: {}, events: {}, rewards: { r: { id: 'r' } } })],
+  ['ledger is null', JSON.stringify({ version: 1, todos: {}, events: {}, ledger: null })],
 ])('invalid remote shape (%s): error, never uploads, local unchanged', async (_n, body) => {
   const local = docWith(todo('y', 'Y', 15))
   const { store, fake, engine, last } = setup({ local, remote: body })
@@ -159,6 +163,19 @@ test('remote with routines is valid and they are kept', async () => {
   await engine.syncNow()
   expect(last()).toBe('synced')
   expect(store.getDoc().routines).toEqual(routines)
+})
+
+test('remote with habits, checks, rewards and ledger is valid and they are kept', async () => {
+  const extra = {
+    habits: { h: { id: 'h', name: 'Stretch', part: 'morning', order: 0, updatedAt: 2 } },
+    habitChecks: { 'h@2026-12-23': { id: 'h@2026-12-23', habitId: 'h', date: '2026-12-23', done: true, updatedAt: 2 } },
+    rewards: { r: { id: 'r', name: 'Movie', cost: 100, updatedAt: 2 } },
+    ledger: { l: { id: 'l', kind: 'reward', cost: 100, at: '2026-12-23', ref: 'r', updatedAt: 2 } },
+  }
+  const { store, engine, last } = setup({ remote: JSON.stringify({ version: 1, todos: {}, events: {}, ...extra }) })
+  await engine.syncNow()
+  expect(last()).toBe('synced')
+  expect(store.getDoc()).toMatchObject(extra)
 })
 
 test('remote without exceptions is valid (exceptions optional)', async () => {
