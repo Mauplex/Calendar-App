@@ -101,3 +101,15 @@
 }
 .app.phone .top .btn.gear { order: 11; flex: none; width: 44px; min-height: 44px; padding: 0; }
 .app.phone .top .btn.gear svg { width: 20px; height: 20px; }
+
+/* To-do time on phone: a narrower label column */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .dv.phone .tl { --fo-col: 100px; }
+  .dv.phone .fo-head { top: 5px; right: 8px; }
+  .dv.phone .fo-title { font-size: 12px; line-height: 1.25; }
+  .dv.phone .fo-sep { display: none; }
+  .dv.phone .fo-when { display: block; font-weight: 500; }
+  .dv.phone .fo-cap { font-size: 11px; line-height: 1.25; }
+  .dv.phone .fo-fill { margin-top: 3px; min-height: 30px; padding: 0 14px; }
+  .sel .evl.fo { padding-left: 10px; }
+}

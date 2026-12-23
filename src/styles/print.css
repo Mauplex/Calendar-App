@@ -43,3 +43,8 @@
 #print-root { color-scheme: light; }
 #print-root .dow, #print-root .dh, #print-root .tot, #print-root .chip b { color: #111; }
 @media print { :root { color-scheme: light; } }
+
+/* To-do time: italic with a thin dashed outline, so it never reads as an event. */
+#print-root .evl.fo { font-style: italic; font-weight: 400; color: #333; border: 1px dashed #888; border-radius: 2px;
+  box-shadow: none; background: none;
+  padding: 0 3px; }

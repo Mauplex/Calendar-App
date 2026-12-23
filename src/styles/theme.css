@@ -39,6 +39,7 @@
   --toast-bg: #e9edf0;
   --toast-ink: #15181c;
   --art-op: .2;
+  --focus: #8b7cf6;
   --chk-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='none' stroke='%239aa4ad' stroke-width='2'/%3E%3C/svg%3E");
   --chk-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%239aa4ad'/%3E%3Cpath d='M6 11.5l3.5 3.5L16 8' fill='none' stroke='%2315181c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -83,6 +84,7 @@
   --toast-bg: #22201c;
   --toast-ink: #f4f1ea;
   --art-op: .28;
+  --focus: #6d5bd0;
   --chk-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%23fffdf8' stroke='%236b6555' stroke-width='2'/%3E%3C/svg%3E");
   --chk-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%236b6555'/%3E%3Cpath d='M6 11.5l3.5 3.5L16 8' fill='none' stroke='%23fffdf8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -127,6 +129,7 @@
   --toast-bg: #e4f2f7;
   --toast-ink: #0a1a24;
   --art-op: .22;
+  --focus: #3dd6c6;
   --chk-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='none' stroke='%238fb3c2' stroke-width='2'/%3E%3C/svg%3E");
   --chk-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%238fb3c2'/%3E%3Cpath d='M6 11.5l3.5 3.5L16 8' fill='none' stroke='%230a1a24' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -418,3 +421,57 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 .ap-btn[aria-pressed=true] { background: var(--ink); color: var(--bg); font-weight: 600; }
 .ap-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 @media (hover: hover) { .ap-btn[aria-pressed=false]:hover { background: var(--btn-hover); box-shadow: inset 0 0 0 2px var(--acc); } }
+
+/* ---- To-do time: hours reserved for to-dos. A striped, tinted container in --focus that
+   placed to-dos sit inside (inset); its label column is on the right. ---- */
+.tl { --fo-col: 172px; }
+.blk.fo { padding: 0; cursor: pointer; border: 1px solid color-mix(in srgb, var(--focus) 32%, transparent);
+  border-left: 3px solid var(--focus); border-radius: 10px;
+  background:
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--focus) 14%, transparent) 0 1px, transparent 1px 8px),
+    color-mix(in srgb, var(--focus) 12%, var(--bg)); }
+.fo-head { position: absolute; top: 6px; right: 10px; width: var(--fo-col); display: flex; flex-direction: column;
+  align-items: flex-end; gap: 1px; text-align: right; }
+.fo-title { color: var(--focus); font-weight: 600; font-size: 12.5px; line-height: 1.3; }
+.fo-cap { color: var(--mute); font-size: 11.5px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.fo-cap.full { color: var(--focus); }
+.fo-cap.over { color: var(--overdue-ink); font-weight: 600; }
+.fo-fill { margin-top: 5px; font: 600 12px Inter, system-ui, sans-serif; line-height: 1; padding: 6px 12px; border-radius: 999px;
+  cursor: pointer; color: var(--ink); background: color-mix(in srgb, var(--focus) 22%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--focus) 60%, transparent); transition: background .15s, box-shadow .15s; }
+.fo-fill:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.blk.td.inset { left: 16px; right: calc(var(--fo-col) + 20px); }
+@media (hover: hover) {
+  .blk.fo:hover { border-color: color-mix(in srgb, var(--focus) 60%, transparent); border-left-color: var(--focus); }
+  .fo-fill:hover { background: color-mix(in srgb, var(--focus) 34%, var(--bg)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+}
+
+/* Event | To-do time choice at the top of the event form */
+.kind-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 12px;
+  background: var(--field-bg); border: 1px solid var(--sheet-edge); }
+.kind-seg[hidden] { display: none; }
+.kind-btn { min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--btn-ink); font-size: 15px;
+  cursor: pointer; transition: background .15s, color .15s; }
+.kind-btn[aria-pressed=true] { background: var(--ink); color: var(--bg); font-weight: 600; }
+.kind-btn[data-kind=focus][aria-pressed=true] { background: var(--focus); color: #fff; }
+:root[data-color=ocean] .kind-btn[data-kind=focus][aria-pressed=true] { color: #0a1a24; }
+.kind-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+@media (hover: hover) { .kind-btn[aria-pressed=false]:hover { background: var(--btn-hover); box-shadow: inset 0 0 0 2px var(--acc); } }
+
+/* Phone day strip: summary with the + To-do time button beside it */
+.strip-foot { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.strip-foot .sum { flex: 1; margin-top: 0 !important; }
+.strip-foot .fo-add { flex: none; min-height: 44px; font-size: 14px; padding: 0 12px; border-radius: 10px;
+  color: var(--focus); background: color-mix(in srgb, var(--focus) 14%, var(--btn)); font-weight: 600; }
+
+/* Month lines for To-do time: tinted, with a bar in --focus */
+.evl.fo { color: var(--ink); background: color-mix(in srgb, var(--focus) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--focus); padding-left: 8px; }
+:root[data-color=paper] .evl.fo { color: color-mix(in srgb, var(--focus) 55%, #000); }
+:root[data-skin=minimal] .app:not(.phone) .month-pc .evl.fo { background: none; box-shadow: none; padding: 0;
+  color: var(--focus); }
+
+/* A placed to-do is already a bordered block: its chip inside draws no second box (it used to,
+   which clipped 1-hour blocks). */
+.tl .blk.td .chip, .tl .blk.td .chip:hover { background: none; border: 0; padding: 0; border-radius: 0; transform: none; }
+.tl .blk.td .chip .row { margin-bottom: 2px; }
