@@ -53,7 +53,7 @@ test('wireRoutineCards: checkbox and buttons call back', () => {
   click(chk)
   expect(onToggleHabit).toHaveBeenCalledWith(b.id, expect.any(Boolean))
   click(q('[data-act="routines"]', el))
-  expect(onOpenRoutines).toHaveBeenCalledWith('morning')
+  expect(onOpenRoutines).toHaveBeenCalledWith('morning', true)
 })
 
 test('sheet: Morning | Night switch and checking off today', () => {

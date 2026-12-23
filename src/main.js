@@ -393,9 +393,9 @@ function toggleHabit(habitId, done) {
     flashXp(plusXp(Math.max(0, progressNow().xp - before)), { ...at, sub: `${PART_LABELS[habit.part]} routine done` })
   }
 }
-function openRoutines(part) {
+function openRoutines(part, edit = false) {
   openRoutinesSheet({
-    store, today: todayKey(), part: part ?? routinePartAt(nowMinutes()) ?? 'morning', onToggleHabit: toggleHabit,
+    store, today: todayKey(), part: part ?? routinePartAt(nowMinutes()) ?? 'morning', edit, onToggleHabit: toggleHabit,
   })
 }
 // The card for this time of day: Morning before noon, Night from 6 PM. With no habits at all
@@ -409,7 +409,7 @@ function routineCardFor(today, { compact = false, setup = true } = {}) {
   if (!ofPart && (any || !setup)) return ''
   return routineCardHtml(doc, part, today, { compact })
 }
-const routineCallbacks = { onToggleHabit: toggleHabit, onOpenRoutines: (part) => openRoutines(part) }
+const routineCallbacks = { onToggleHabit: toggleHabit, onOpenRoutines: (part, edit) => openRoutines(part, edit) }
 
 // Checking off asks how long it took (one tap); unchecking never asks.
 const toggleDone = (id) => {

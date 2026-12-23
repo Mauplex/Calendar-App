@@ -40,13 +40,13 @@ export function routineCardHtml(doc, part, date, { compact = false } = {}) {
   if (s.total === 0) {
     return `<section class="rcard empty" data-part="${part}"><span class="rc-icon">${ICONS[part]}</span>` +
       `<div class="rc-text"><h3>${title}</h3><p>Add a few habits to check off each ${part === 'morning' ? 'morning' : 'night'}.</p></div>` +
-      `<button type="button" class="btn rc-open" data-act="routines" data-part="${part}">Set up</button></section>`
+      `<button type="button" class="btn rc-open" data-act="routines" data-part="${part}" data-edit="1">Set up</button></section>`
   }
   const left = s.total - s.done
   const sub = s.complete ? `All done · +${ROUTINE_BONUS} XP earned` : `${left} to go · +${ROUTINE_BONUS} XP when done`
   const head = `<header class="rc-head">${ringHtml(s.done, s.total)}<div class="rc-text"><h3>${title}</h3>` +
     `<p>${sub}</p></div><button type="button" class="btn rc-open" data-act="routines" data-part="${part}"` +
-    ` aria-label="Open routines">${compact ? 'Open' : 'Edit'}</button></header>`
+    `${compact ? ' aria-label="Open routines">Open' : ' data-edit="1" aria-label="Edit routine">Edit'}</button></header>`
   const list = compact || s.complete ? '' : itemsHtml(doc, s.habits, date)
   return `<section class="rcard${s.complete ? ' done' : ''}${compact ? ' compact' : ''}" data-part="${part}">${head}${list}</section>`
 }
@@ -57,7 +57,7 @@ export function wireRoutineCards(root, { onToggleHabit, onOpenRoutines }) {
     const chk = e.target.closest('.rcard .rc-chk')
     if (chk) { e.stopPropagation(); onToggleHabit?.(chk.dataset.habit, chk.checked); return }
     const open = e.target.closest('.rcard [data-act="routines"]')
-    if (open) { e.stopPropagation(); onOpenRoutines?.(open.dataset.part) }
+    if (open) { e.stopPropagation(); onOpenRoutines?.(open.dataset.part, open.dataset.edit === '1') }
   })
 }
 
@@ -117,7 +117,8 @@ export function openRoutinesSheet({ store, today, part = 'morning', edit = false
     if (act === 'toggle-edit') {
       editing = !editing
       draw()
-      if (editing) box.querySelector('.rs-add input')?.focus()
+      // Only an empty list jumps to the add field (no keyboard popping up otherwise).
+      if (editing && !habitsOf(store.getDoc(), shown).length) box.querySelector('.rs-add input')?.focus()
       return
     }
     const li = e.target.closest('.rs-edit li')

@@ -26,7 +26,9 @@ function layer() {
 // "+45 XP" rising from a point (the checkbox that was tapped), with an optional small line
 // of bonuses under it.
 export function flashXp(text, { x, y, sub } = {}) {
-  const at = x === undefined ? centre() : { x, y }
+  const w = window.innerWidth || 800
+  // Kept clear of the screen edges so the bonus line is never cut off.
+  const at = x === undefined ? centre() : { x: Math.min(Math.max(x, 110), Math.max(110, w - 110)), y: Math.max(y, 60) }
   const el = document.createElement('div')
   el.className = `xp-fly${reducedMotion() ? ' still' : ''}`
   el.setAttribute('role', 'status')

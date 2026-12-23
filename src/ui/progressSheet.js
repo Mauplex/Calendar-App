@@ -3,7 +3,7 @@
 
 import { escapeHtml } from './chip.js'
 import { openDialog, confirmDialog } from './forms.js'
-import { formatTime, formatRange, addDays, parseKey } from '../lib/dates.js'
+import { formatTime, formatRange, addDays, parseKey, todayKey } from '../lib/dates.js'
 import { computeProgress, rankFor } from '../model/progress.js'
 import {
   PRICES, UNLOCK_PRICES, buy, freezeOptions, upcomingFocusBlocks, passableTodos, canUndo, rewardHistory,
@@ -171,7 +171,7 @@ export function openProgressSheet({ store, today, nowMinutes = 0, looks, onUse, 
     if (!(await confirmDialog(message, label, 'primary'))) return
     const made = buy(store, today, entry)
     if (!made) return
-    if (after?.pass) store.updateTodo(after.pass.id, { due: after.pass.due }, today)
+    if (after?.pass) store.updateTodo(after.pass.id, { due: after.pass.due }, todayKey())
     onBought?.(made, after ?? {})
   }
 
