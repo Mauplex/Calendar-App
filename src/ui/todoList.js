@@ -98,19 +98,20 @@ function groupHtml(g, today, doneOpen) {
 let doneOpen = false
 
 // To-dos tab: every to-do grouped by due date.
-export function renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo }) {
+// top: HTML shown above the groups (the routine card).
+export function renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo, top = '' }) {
   const groups = groupTodos(todoListItems(store, today), today)
-  const body = groups.length
+  const body = top + (groups.length
     ? groups.map((g) => groupHtml(g, today, doneOpen)).join('')
     : `<div class="tempty"><p>Nothing to do. Add a to-do to get started.</p>` +
-      `<button type="button" class="btn primary" data-act="add-todo">+ To-do</button></div>`
+      `<button type="button" class="btn primary" data-act="add-todo">+ To-do</button></div>`)
   root.innerHTML = `<div class="todo-list ${mode === 'phone' ? 'phone' : 'pc'}">${body}</div>`
 
   root.querySelector('.todo-list').addEventListener('click', (e) => {
     if (e.target.closest('[data-act="add-todo"]')) { onAddTodo?.(); return }
     if (e.target.closest('.ttoggle')) {
       doneOpen = !doneOpen
-      renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo })
+      renderTodoList(root, { store, today, mode, onEditTodo, onToggleDone, onOpenDay, onAddTodo, top })
       return
     }
     const row = e.target.closest('.trow')

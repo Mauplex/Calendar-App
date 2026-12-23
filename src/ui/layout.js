@@ -1,4 +1,5 @@
 import { escapeHtml } from './chip.js'
+import { SUN_SVG } from './routineCard.js'
 
 // Phone layout on a narrow screen, and on a phone turned to landscape.
 // Keep in step with the @media rule in styles/phone.css.
@@ -39,7 +40,7 @@ export function renderLayout(
   root,
   {
     mode, title, onPrev, onNext, onToday, onAddTodo, onAddEvent, onAddFocus, onPrint, onBack,
-    status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance, onAddSchedule,
+    status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance, onAddSchedule, onRoutines,
   },
 ) {
   const phone = mode === 'phone'
@@ -71,6 +72,10 @@ export function renderLayout(
   const gear = onAppearance
     ? `<button type="button" class="btn gear" data-act="appearance" aria-label="Appearance" title="Appearance">${GEAR_SVG}</button>`
     : ''
+  // Routines (Morning / Night): an icon button beside the gear.
+  const routinesBtn = onRoutines
+    ? `<button type="button" class="btn routines-btn" data-act="routines" aria-label="Routines" title="Morning and Night routines">${SUN_SVG}</button>`
+    : ''
   const ym = /^(.*\S)\s+(\d{4})$/.exec(title)
   const titleHtml = ym
     ? `<strong class="title">${escapeHtml(ym[1])} <span class="yr">${ym[2]}</span></strong>`
@@ -78,20 +83,20 @@ export function renderLayout(
 
   // Phone: title and status on top, every button in a bottom bar (no Print).
   root.innerHTML = phone
-    ? `<div class="app phone"><header class="top">${back}${titleHtml}${statusHtml}${gear}${seg}</header>` +
+    ? `<div class="app phone"><header class="top">${back}${titleHtml}${statusHtml}${routinesBtn}${gear}${seg}</header>` +
       `<main class="content"></main><nav class="bottom${onAddSchedule ? ' one' : onPrev ? '' : ' two'}">${navButtons}</nav></div>`
     : `<div class="app ${mode}">` +
       `<header class="top"><span class="lhs">${seg}${back}${titleHtml}</span>` +
       `<span class="bar">${statusHtml}${navButtons}${focusButton}` +
       (onPrint ? `<button class="btn" data-act="print">Print month</button>` : '') +
-      `${gear}</span></header><main class="content"></main></div>`
+      `${routinesBtn}${gear}</span></header><main class="content"></main></div>`
 
   setStatus(root, status, onStatusClick, statusShort)
 
   const actions = {
     prev: onPrev, next: onNext, today: onToday,
     todo: onAddTodo, event: onAddEvent, focus: onAddFocus, print: onPrint, back: onBack, appearance: onAppearance,
-    'sched-add': onAddSchedule,
+    'sched-add': onAddSchedule, routines: onRoutines,
   }
   root.querySelector('.app').addEventListener('click', (e) => {
     const segBtn = e.target.closest('.top .seg [data-view]')

@@ -45,6 +45,7 @@ export function renderDayView(root, {
   store, dayKey, today, mode,
   onEditTodo, onEditEvent, onToggleDone, onAddFocus,
   scrollTop = OPEN_AT_HOUR * HOUR_PX,
+  routineHtml = '', // today's routine card, at the top of the panel
 }) {
   const doc = store.getDoc()
   const occurrences = occurrencesOn(doc, dayKey)
@@ -114,10 +115,10 @@ export function renderDayView(root, {
   const summary = summaryText(daySummary(occurrences, todos.map((t) => ({ hours: t.todo.hours, start: t.start }))))
   const chips = loose.map((t) => chipHtml(t.todo, dayKey, today, { note: notes.get(t.todo.id), took: true })).join('')
   const panel = phone
-    ? `<div class="tray strip"><div class="strip-row">${chips || '<span class="empty">Nothing waiting to be placed</span>'}</div>` +
+    ? `<div class="tray strip">${routineHtml}<div class="strip-row">${chips || '<span class="empty">Nothing waiting to be placed</span>'}</div>` +
       `<div class="strip-foot"><div class="sum">${escapeHtml(summary)}</div>` +
       (onAddFocus ? `<button type="button" class="btn fo-add">+ Focus time</button>` : '') + `</div></div>`
-    : `<aside class="tray"><h3>Not on the timeline yet</h3>` +
+    : `<aside class="tray">${routineHtml}<h3>Not on the timeline yet</h3>` +
       `<p>Drag onto the timeline to give it a time.</p>${chips}<div class="sum">${escapeHtml(summary)}</div></aside>`
   const timeline =
     `<div class="tlwrap"><div class="tl" style="height:${TIMELINE_PX}px">${hourLines()}${foHtml}${evHtml}${tdHtml}${nowHtml}</div></div>`

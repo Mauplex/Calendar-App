@@ -9,6 +9,8 @@ import { showToast } from './ui/toast.js'
 import { openActualTimePrompt } from './ui/actualTime.js'
 import { flashXp, celebrate } from './ui/celebrate.js'
 import { computeProgress, todoBonuses } from './model/progress.js'
+import { routineCardHtml, wireRoutineCards, openRoutinesSheet } from './ui/routineCard.js'
+import { routineComplete, routinePartAt, PART_LABELS } from './model/habits.js'
 import { todayKey, addDays, parseKey, weekday } from './lib/dates.js'
 import { renderLayout, setStatus, layoutModeFrom, PHONE_MEDIA_QUERIES } from './ui/layout.js'
 import { defaultNewItemDay } from './ui/defaults.js'
@@ -300,7 +302,11 @@ function setView(view) {
   resetMonthScroll = true
   render()
 }
-const viewOptions = () => ({ view: state.view, onView: setView, onAppearance: openAppearance })
+// Routines: in the PC toolbar everywhere; on the phone in the To-dos tab's header.
+const viewOptions = () => ({
+  view: state.view, onView: setView, onAppearance: openAppearance,
+  onRoutines: layoutMode() === 'pc' || state.view === 'todos' ? () => openRoutines() : undefined,
+})
 
 // Progress (XP, rank, points) is derived from the doc: worked out once per doc and day.
 let progressCache = { doc: null, day: null, value: null }
@@ -318,6 +324,39 @@ let lastPointer
 document.addEventListener('pointerdown', (e) => { lastPointer = { x: e.clientX, y: e.clientY } }, true)
 
 const plusXp = (n) => `+${n.toLocaleString()} XP`
+
+// Morning / Night routines. Finishing a whole routine celebrates and shows the XP.
+const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
+function toggleHabit(habitId, done) {
+  const habit = store.getDoc().habits?.[habitId]
+  if (!habit || habit.deleted) return
+  const today = todayKey()
+  const at = lastPointer
+  const was = routineComplete(store.getDoc(), habit.part, today)
+  const before = progressNow().xp
+  store.setHabitCheck(habitId, today, done)
+  if (!was && routineComplete(store.getDoc(), habit.part, today)) {
+    celebrate(appearance.celebrate, at)
+    flashXp(plusXp(Math.max(0, progressNow().xp - before)), { ...at, sub: `${PART_LABELS[habit.part]} routine done` })
+  }
+}
+function openRoutines(part) {
+  openRoutinesSheet({
+    store, today: todayKey(), part: part ?? routinePartAt(nowMinutes()) ?? 'morning', onToggleHabit: toggleHabit,
+  })
+}
+// The card for this time of day: Morning before noon, Night from 6 PM. With no habits at all
+// a small "Set up" card shows instead (in the To-dos tab).
+function routineCardFor(today, { compact = false, setup = true } = {}) {
+  const part = routinePartAt(nowMinutes())
+  if (!part) return ''
+  const doc = store.getDoc()
+  const any = Object.values(doc.habits || {}).some((h) => !h.deleted)
+  const ofPart = Object.values(doc.habits || {}).some((h) => !h.deleted && h.part === part)
+  if (!ofPart && (any || !setup)) return ''
+  return routineCardHtml(doc, part, today, { compact })
+}
+const routineCallbacks = { onToggleHabit: toggleHabit, onOpenRoutines: (part) => openRoutines(part) }
 
 // Checking off asks how long it took (one tap); unchecking never asks.
 const toggleDone = (id) => {
@@ -372,7 +411,9 @@ function renderDay(today) {
     },
     onToggleDone: toggleDone,
     onAddFocus: addFocusFlow,
+    routineHtml: day === today ? routineCardFor(today, { compact: mode === 'phone', setup: false }) : '',
   })
+  wireRoutineCards(content, routineCallbacks)
 }
 
 // To-dos tab. Keeps its scroll position across re-renders (store changes, syncs).
@@ -399,7 +440,9 @@ function renderTodos(today) {
     onToggleDone: toggleDone,
     onOpenDay: openDay,
     onAddTodo: addTodoFlow,
+    top: routineCardFor(today),
   })
+  wireRoutineCards(content, routineCallbacks)
   content.scrollTop = prevScroll
 }
 
@@ -415,6 +458,7 @@ function render() {
   }
   const today = todayKey()
   shownDay = today
+  shownPart = routinePartAt(nowMinutes())
   if (state.view === 'day') {
     renderDay(today)
     return
@@ -478,8 +522,11 @@ function render() {
   })
 }
 
+// A new day, or the routine card's part of the day changing (noon, 6 PM), re-renders.
+let shownPart = null
 function checkDayChange() {
-  if (todayKey() !== shownDay) render()
+  const part = routinePartAt(nowMinutes())
+  if (todayKey() !== shownDay || part !== shownPart) render()
 }
 
 async function boot() {
