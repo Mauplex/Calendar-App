@@ -1,6 +1,7 @@
 import { formatDuration } from '../lib/dates.js'
 import { urgency } from '../model/urgency.js'
 import { formatDue, formatRange } from '../lib/dates.js'
+import { displayTitle } from '../model/recurrence.js'
 
 export function escapeHtml(s) {
   return String(s)
@@ -26,7 +27,7 @@ export function chipHtml(todo, viewKey, today) {
   )
 }
 
-// One line for an event occurrence in a month cell or day list. To-do time gets the fo class.
+// One line for an event occurrence in a month cell or day list. Focus time gets the fo class.
 export function eventLineHtml(o) {
-  return `<div class="evl${o.kind === 'focus' ? ' fo' : ''}">${escapeHtml(o.title)} ${formatRange(o.start, o.end)}</div>`
+  return `<div class="evl${o.kind === 'focus' ? ' fo' : ''}">${escapeHtml(displayTitle(o))} ${formatRange(o.start, o.end)}</div>`
 }

@@ -31,12 +31,20 @@ export function occurrencesOn(doc, dayKey) {
       start: active?.start ?? event.start,
       end: active?.end ?? event.end,
       isException: !!active,
-      // 'focus' is a To-do time block; anything else (or no kind, in older data) is an event.
+      // 'focus' is a Focus time block; anything else (or no kind, in older data) is an event.
       // The kind belongs to the series: a day change cannot alter it.
       kind: event.kind === 'focus' ? 'focus' : 'event',
     })
   }
   return out.sort((a, b) => a.start - b.start || a.end - b.end)
+}
+
+export const FOCUS_TITLE = 'Focus time'
+// "To-do time" was the old name for Focus time; blocks saved with it (or with no title) show the new name.
+const LEGACY_FOCUS_TITLE = 'To-do time'
+export function displayTitle({ kind, title }) {
+  if (kind === 'focus' && (!title || title === LEGACY_FOCUS_TITLE)) return FOCUS_TITLE
+  return title
 }
 
 // The title, start and end values that differ from the series event.

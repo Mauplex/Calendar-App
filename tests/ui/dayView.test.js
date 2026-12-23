@@ -296,11 +296,11 @@ test('day view names the holiday, and nothing on ordinary days', () => {
   expect(root.querySelector('.dv-hol')).toBeNull()
 })
 
-// To-do time blocks
+// Focus time blocks
 function focusSetup(mode = 'pc', { placedStart = 1080 } = {}) {
   const s = createStore()
   s.addEvent({ title: 'Work', start: 540, end: 1020, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', until: null })
-  const focus = s.addEvent({ kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  const focus = s.addEvent({ kind: 'focus', title: 'Focus time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
   const placed = s.addTodo({ name: 'Read ch. 4', hours: 0.75, due: '2026-12-23', planned: DAY, start: placedStart })
   const soon = s.addTodo({ name: 'Quiz prep', hours: 1, due: '2026-12-22', planned: DAY })
   const later = s.addTodo({ name: 'Email advisor', hours: 0.25, due: '2026-12-30', planned: DAY })
@@ -315,13 +315,13 @@ function focusSetup(mode = 'pc', { placedStart = 1080 } = {}) {
   return { s, root, focus, placed, soon, later, calls }
 }
 
-test('a To-do time block has its own style, header and capacity; ordinary events keep theirs', () => {
+test('a Focus time block has its own style, header and capacity; ordinary events keep theirs', () => {
   const { root, focus } = focusSetup()
   const fo = root.querySelector('.blk.fo')
   expect(fo.dataset.eventId).toBe(focus.id)
   expect(fo.style.top).toBe('792px')
   expect(fo.style.height).toBe(`${2 * 44 - 3}px`)
-  expect(fo.querySelector('.fo-title').textContent).toBe('To-do time · 6–8 PM')
+  expect(fo.querySelector('.fo-title').textContent).toBe('Focus time · 6–8 PM')
   expect(fo.querySelector('.fo-cap').textContent).toBe('1h 15m free')
   expect(root.querySelectorAll('.blk.ev')).toHaveLength(1)
   expect(root.querySelector('.blk.ev').textContent).toContain('Work')
@@ -329,7 +329,7 @@ test('a To-do time block has its own style, header and capacity; ordinary events
   expect(fo.compareDocumentPosition(root.querySelector('.blk.td')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-test('a to-do over To-do time is inset and is not a clash; over an event or another to-do it is', () => {
+test('a to-do over Focus time is inset and is not a clash; over an event or another to-do it is', () => {
   const { s, root, placed } = focusSetup()
   const placedCls = root.querySelector(`.blk.td[data-id="${placed.id}"]`).classList
   expect(placedCls.contains("inset")).toBe(true)
@@ -383,13 +383,13 @@ test('clicking the block opens the event form for that day; Fill does not', () =
   expect(calls.event).toEqual([[focus.id, DAY]])
 })
 
-test('summary counts To-do time apart from events', () => {
+test('summary counts Focus time apart from events', () => {
   const { root } = focusSetup()
   expect(root.querySelector('.sum').textContent)
-    .toBe('Events 8h · To-do time 2h (1h 15m free) · To-dos 2h (45m placed) · Free after 8 PM')
+    .toBe('Events 8h · Focus time 2h (1h 15m free) · To-dos 2h (45m placed) · Free after 8 PM')
 })
 
-test('dropping a to-do inside a To-do time block places it as usual (snap 15)', () => {
+test('dropping a to-do inside a Focus time block places it as usual (snap 15)', () => {
   const { root, s, soon } = focusSetup()
   mockRects(root)
   const spy = vi.spyOn(s, 'updateTodo')
@@ -400,10 +400,21 @@ test('dropping a to-do inside a To-do time block places it as usual (snap 15)', 
   expect(spy).toHaveBeenCalledWith(soon.id, { start: 1155 }, expect.any(String))
 })
 
-test('phone: the day strip has a + To-do time button', () => {
+test('phone: the day strip has a + Focus time button', () => {
   const { root, calls } = focusSetup('phone')
   const b = root.querySelector('.strip .fo-add')
-  expect(b.textContent).toBe('+ To-do time')
+  expect(b.textContent).toBe('+ Focus time')
   b.click()
   expect(calls.focus).toBe(1)
+})
+
+test('old data titled "To-do time" shows as Focus time in the day view and month lines', () => {
+  const s = createStore()
+  s.addEvent({ kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  const root = document.createElement('div')
+  renderDayView(root, { store: s, dayKey: DAY, today: TODAY, mode: 'pc' })
+  expect(root.querySelector('.fo-title').textContent).toBe('Focus time · 6–8 PM')
+  const m = document.createElement('div')
+  renderMonthPc(m, { store: s, year: 2026, month0: 11, today: TODAY })
+  expect(m.querySelector('.evl.fo').textContent).toBe('Focus time 6–8')
 })

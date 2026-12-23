@@ -17,11 +17,11 @@ test('summary of an empty day has no free-after', () => {
   expect(daySummary([], [{ hours: 2, start: null }])).toEqual({ eventHours: 0, focusHours: 0, focusFreeHours: 0, todoHours: 2, placedHours: 0, freeAfter: null })
 })
 
-// To-do time blocks
+// Focus time blocks
 const block = { start: 1080, end: 1200 } // 6-8 PM
 const T = '2026-12-20'
 
-test('summary: To-do time is counted apart from events, with its free time; it counts for Free after', () => {
+test('summary: Focus time is counted apart from events, with its free time; it counts for Free after', () => {
   const s = daySummary(
     [{ start: 540, end: 1020, kind: 'event' }, { start: 1080, end: 1200, kind: 'focus' }],
     [{ hours: 0.75, start: 1080 }, { hours: 2, start: null }],

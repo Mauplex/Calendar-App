@@ -102,7 +102,7 @@
 .app.phone .top .btn.gear { order: 11; flex: none; width: 44px; min-height: 44px; padding: 0; }
 .app.phone .top .btn.gear svg { width: 20px; height: 20px; }
 
-/* To-do time on phone: a narrower label column */
+/* Focus time on phone: a narrower label column */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .dv.phone .tl { --fo-col: 100px; }
   .dv.phone .fo-head { top: 5px; right: 8px; }

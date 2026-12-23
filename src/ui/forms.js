@@ -1,4 +1,5 @@
 import { escapeHtml } from './chip.js'
+import { FOCUS_TITLE, displayTitle } from '../model/recurrence.js'
 import { COLORS, SKINS, COLOR_LABELS, SKIN_LABELS, normalizeAppearance } from './appearance.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -178,24 +179,26 @@ export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
   })
 }
 
-// A new To-do time block: time reserved for working on to-dos, 6-8 PM on weekdays (all editable).
+// A new Focus time block: time reserved for working on to-dos, 6-8 PM on weekdays (all editable).
 export const FOCUS_PRESET = Object.freeze({
-  kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: Object.freeze({ kind: 'weekdays', days: [] }),
+  kind: 'focus', title: FOCUS_TITLE, start: 1080, end: 1200, repeat: Object.freeze({ kind: 'weekdays', days: [] }),
 })
-const FOCUS_TITLE = 'To-do time'
 const formTitle = (editing, kind) =>
-  `${editing ? 'Edit' : 'New'} ${kind === 'focus' ? 'To-do time' : 'event'}`
+  `${editing ? 'Edit' : 'New'} ${kind === 'focus' ? FOCUS_TITLE : 'event'}`
 
 // For a repeating event the form asks for the scope: 'day' (this day only, the default) or
 // 'later' (this day and later). Repeat and Until apply to the series, so 'day' hides them.
-// The Event | To-do time choice is also the series', so 'day' hides it too.
-// preset gives a new event's starting values (FOCUS_PRESET for "+ To-do time").
+// The Event | Focus time choice is also the series', so 'day' hides it too.
+// preset gives a new event's starting values (FOCUS_PRESET for "+ Focus time").
 export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSave, onDelete }) {
   const repeating = !!event && event.repeat.kind !== 'none'
   const init = event ?? preset ?? null
   const repeat = init?.repeat ?? { kind: 'none', days: [] }
   let kind = init?.kind === 'focus' ? 'focus' : 'event'
   const day = occurrenceDate ?? defaultDay
+  // An old block titled "To-do time" shows as Focus time; saved unchanged it keeps its stored
+  // title, so no day change is made just for the new name.
+  const shownTitle = init ? displayTitle({ kind, title: init.title ?? '' }) : ''
   const toggles = DOW.map((d, i) =>
     `<button type="button" class="dow-toggle" data-dow="${i}" aria-pressed="${repeat.days?.includes(i) ? 'true' : 'false'}">${d}</button>`).join('')
   const scopeHtml = repeating
@@ -208,9 +211,9 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
   const { dlg, close } = openDialog(
     `<form class="sheet-form" novalidate><h2>${formTitle(!!event, kind)}</h2>` +
     `<div class="kind-seg" role="group" aria-label="Kind"${repeating ? ' hidden' : ''}>` +
-    kindBtn('event', 'Event') + kindBtn('focus', 'To-do time') + `</div>` +
+    kindBtn('event', 'Event') + kindBtn('focus', FOCUS_TITLE) + `</div>` +
     scopeHtml +
-    `<label>Title<input name="title" type="text" value="${escapeHtml(init?.title ?? '')}" autocomplete="off"` +
+    `<label>Title<input name="title" type="text" value="${escapeHtml(shownTitle)}" autocomplete="off"` +
     `${kind === 'focus' ? ` placeholder="${FOCUS_TITLE}"` : ''}></label>` +
     `<div class="err" data-error="title"></div>` +
     `<div class="pair"><label>Start<input name="start" type="time" step="900" value="${toHhmm(init?.start ?? 540)}"></label>` +
@@ -255,7 +258,9 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     clearErrors(dlg)
-    const title = form.elements.title.value.trim() || (kind === 'focus' ? FOCUS_TITLE : '')
+    const typed = form.elements.title.value.trim()
+    const title = event && typed === shownTitle && kind === 'focus' && event.kind === 'focus'
+      ? event.title : typed || (kind === 'focus' ? FOCUS_TITLE : '')
     const start = toMinutes(form.elements.start.value || '00:00')
     const end = toMinutes(form.elements.end.value || '00:00')
     const eventKind = kind
@@ -283,7 +288,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
       if (repeating) {
         close()
         scopeDialog('Delete this day only, or this day and all later days?', (picked) => onDelete(picked))
-      } else if (await confirmDialog(kind === 'focus' ? 'Delete this To-do time?' : 'Delete this event?', 'Delete')) {
+      } else if (await confirmDialog(kind === 'focus' ? 'Delete this Focus time?' : 'Delete this event?', 'Delete')) {
         close()
         onDelete(undefined)
       }

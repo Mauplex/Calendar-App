@@ -427,7 +427,7 @@ describe('dropboxFile', () => {
     expect(init.headers['Dropbox-API-Arg']).toBe('{"path":"/calendar.json"}')
   })
 
-  test('downloadDoc accepts events with and without a kind (To-do time blocks)', async () => {
+  test('downloadDoc accepts events with and without a kind (Focus time blocks)', async () => {
     const ev = (id, extra) => ({ id, title: 'x', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null, updatedAt: 1, ...extra })
     const doc = { ...emptyDoc(), events: { a: ev('a', { kind: 'focus' }), b: ev('b', {}), c: ev('c', { kind: 'event' }) } }
     const out = await downloadDoc('T', fakeDropbox({ body: JSON.stringify(doc) }).fetchFn)

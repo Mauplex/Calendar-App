@@ -53,8 +53,8 @@ export function renderLayout(
     stepButtons +
     `<button class="btn" data-act="todo">+ To-do</button>` +
     `<button class="btn" data-act="event">+ Event</button>`
-  // + To-do time only fits the PC toolbar; the phone day view has its own button.
-  const focusButton = onAddFocus && !phone ? `<button class="btn" data-act="focus">+ To-do time</button>` : ''
+  // + Focus time only fits the PC toolbar; the phone day view has its own button.
+  const focusButton = onAddFocus && !phone ? `<button class="btn" data-act="focus">+ Focus time</button>` : ''
   const back = onBack ? `<button class="btn" data-act="back">‹ Month</button>` : ''
   const statusHtml = '<span class="status"></span>'
   // Calendar | To-dos switch. The day view counts as Calendar.

@@ -107,12 +107,12 @@ test('no holiday line on an ordinary day', () => {
   expect(root.querySelector('.sel-hol')).toBeNull()
 })
 
-test('selected-day list shows To-do time with its own line style', () => {
+test('selected-day list shows Focus time with its own line style', () => {
   const s = createStore()
-  s.addEvent({ kind: 'focus', title: 'To-do time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
+  s.addEvent({ kind: 'focus', title: 'Focus time', start: 1080, end: 1200, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', until: null })
   const root = document.createElement('div')
   renderMonthPhone(root, { store: s, year: 2026, month0: 11, today: '2026-12-20', selectedDay: '2026-12-21' })
   const line = root.querySelector('.sel .evl')
   expect(line.className).toBe('evl fo')
-  expect(line.textContent).toBe('To-do time 6–8')
+  expect(line.textContent).toBe('Focus time 6–8')
 })

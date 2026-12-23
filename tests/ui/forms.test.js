@@ -244,25 +244,25 @@ test('appearance sheet: two switches, picks apply at once, Done closes', () => {
   expect(document.querySelector('dialog.sheet')).toBeNull()
 })
 
-// To-do time
+// Focus time
 const kindBtn = (k) => q(`.kind-seg [data-kind="${k}"]`)
 
-test('event form starts with an Event | To-do time choice; a new event defaults to Event', () => {
+test('event form starts with an Event | Focus time choice; a new event defaults to Event', () => {
   openEventForm({ defaultDay: '2026-12-21', onSave() {}, onDelete() {} })
   const seg = q('.kind-seg')
   expect(seg.compareDocumentPosition(q('[name=title]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect([...seg.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Event', 'To-do time'])
+  expect([...seg.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Event', 'Focus time'])
   expect(kindBtn('event').getAttribute('aria-pressed')).toBe('true')
   expect(kindBtn('focus').getAttribute('aria-pressed')).toBe('false')
   expect(q('dialog h2').textContent).toBe('New event')
 })
 
-test('the To-do time preset: 6-8 PM on weekdays, all editable; blank title saves as To-do time', () => {
+test('the Focus time preset: 6-8 PM on weekdays, all editable; blank title saves as Focus time', () => {
   const onSave = vi.fn()
   openEventForm({ defaultDay: '2026-12-21', preset: FOCUS_PRESET, onSave, onDelete() {} })
   expect(kindBtn('focus').getAttribute('aria-pressed')).toBe('true')
-  expect(q('dialog h2').textContent).toBe('New To-do time')
-  expect(q('[name=title]').value).toBe('To-do time')
+  expect(q('dialog h2').textContent).toBe('New Focus time')
+  expect(q('[name=title]').value).toBe('Focus time')
   expect(q('[name=start]').value).toBe('18:00')
   expect(q('[name=end]').value).toBe('20:00')
   expect(q('[name=repeat]').value).toBe('weekdays')
@@ -270,7 +270,7 @@ test('the To-do time preset: 6-8 PM on weekdays, all editable; blank title saves
   setVal('[name=end]', '19:30')
   submit()
   expect(onSave).toHaveBeenCalledWith(
-    { kind: 'focus', title: 'To-do time', start: 1080, end: 1170, repeat: { kind: 'weekdays', days: [] }, until: null }, undefined)
+    { kind: 'focus', title: 'Focus time', start: 1080, end: 1170, repeat: { kind: 'weekdays', days: [] }, until: null }, undefined)
 })
 
 test('switching the choice changes the kind saved; an event still needs a title', () => {
@@ -284,14 +284,14 @@ test('switching the choice changes the kind saved; an event still needs a title'
   expect(q('dialog').textContent).toContain('Give it a title')
   click(kindBtn('focus'))
   submit()
-  expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'focus', title: 'To-do time' })
+  expect(onSave.mock.calls[0][0]).toMatchObject({ kind: 'focus', title: 'Focus time' })
 })
 
-test('editing a repeating To-do time: the choice belongs to the series, so This day only hides it', () => {
+test('editing a repeating Focus time: the choice belongs to the series, so This day only hides it', () => {
   const onSave = vi.fn()
-  const focus = { ...ev, kind: 'focus', title: 'To-do time', start: 1080, end: 1200 }
+  const focus = { ...ev, kind: 'focus', title: 'Focus time', start: 1080, end: 1200 }
   openEventForm({ event: focus, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave, onDelete() {} })
-  expect(q('dialog h2').textContent).toBe('Edit To-do time')
+  expect(q('dialog h2').textContent).toBe('Edit Focus time')
   expect(q('.kind-seg').hidden).toBe(true)
   q('[name=scope][value=later]').checked = true
   q('[name=scope][value=later]').dispatchEvent(new Event('change', { bubbles: true }))
@@ -299,4 +299,13 @@ test('editing a repeating To-do time: the choice belongs to the series, so This 
   expect(kindBtn('focus').getAttribute('aria-pressed')).toBe('true')
   submit()
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ kind: 'focus' }), 'later')
+})
+
+test('editing an old "To-do time" block shows Focus time; saving unchanged keeps the stored title', () => {
+  const onSave = vi.fn()
+  const focus = { ...ev, kind: 'focus', title: 'To-do time', start: 1080, end: 1200 }
+  openEventForm({ event: focus, occurrenceDate: '2026-12-21', defaultDay: '2026-12-21', onSave, onDelete() {} })
+  expect(q('[name=title]').value).toBe('Focus time')
+  submit()
+  expect(onSave.mock.calls[0][0].title).toBe('To-do time')
 })

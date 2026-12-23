@@ -27,7 +27,7 @@ export function overlaps(blocks) {
 
 const overlapsSpan = (a, b) => a.start < b.end && b.start < a.end
 
-// Minutes of a To-do time block left after the placed to-dos that overlap it (each counted in
+// Minutes of a Focus time block left after the placed to-dos that overlap it (each counted in
 // full, so one running past the end makes the block go "over"). Negative means over.
 // placed: [{start, end}].
 export function focusCapacity(block, placed) {
@@ -65,7 +65,7 @@ export function fillFocusBlock(block, placed, unplaced, today) {
 }
 
 // occurrences: {start, end, kind}; todos: {hours, start: number|null} (start already effective).
-// To-do time ('focus') is summed apart from events, with the free time left in it. Both count
+// Focus time ('focus') is summed apart from events, with the free time left in it. Both count
 // as planned time for "free after".
 export function daySummary(occurrences, todos) {
   let eventHours = 0

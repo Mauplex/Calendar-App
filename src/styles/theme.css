@@ -422,7 +422,7 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 .ap-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 @media (hover: hover) { .ap-btn[aria-pressed=false]:hover { background: var(--btn-hover); box-shadow: inset 0 0 0 2px var(--acc); } }
 
-/* ---- To-do time: hours reserved for to-dos. A striped, tinted container in --focus that
+/* ---- Focus time: hours reserved for to-dos. A striped, tinted container in --focus that
    placed to-dos sit inside (inset); its label column is on the right. ---- */
 .tl { --fo-col: 172px; }
 .blk.fo { padding: 0; cursor: pointer; border: 1px solid color-mix(in srgb, var(--focus) 32%, transparent);
@@ -446,7 +446,7 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
   .fo-fill:hover { background: color-mix(in srgb, var(--focus) 34%, var(--bg)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
 }
 
-/* Event | To-do time choice at the top of the event form */
+/* Event | Focus time choice at the top of the event form */
 .kind-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 12px;
   background: var(--field-bg); border: 1px solid var(--sheet-edge); }
 .kind-seg[hidden] { display: none; }
@@ -458,13 +458,13 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 .kind-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 @media (hover: hover) { .kind-btn[aria-pressed=false]:hover { background: var(--btn-hover); box-shadow: inset 0 0 0 2px var(--acc); } }
 
-/* Phone day strip: summary with the + To-do time button beside it */
+/* Phone day strip: summary with the + Focus time button beside it */
 .strip-foot { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .strip-foot .sum { flex: 1; margin-top: 0 !important; }
 .strip-foot .fo-add { flex: none; min-height: 44px; font-size: 14px; padding: 0 12px; border-radius: 10px;
   color: var(--focus); background: color-mix(in srgb, var(--focus) 14%, var(--btn)); font-weight: 600; }
 
-/* Month lines for To-do time: tinted, with a bar in --focus */
+/* Month lines for Focus time: tinted, with a bar in --focus */
 .evl.fo { color: var(--ink); background: color-mix(in srgb, var(--focus) 16%, transparent);
   box-shadow: inset 3px 0 0 var(--focus); padding-left: 8px; }
 :root[data-color=paper] .evl.fo { color: color-mix(in srgb, var(--focus) 55%, #000); }

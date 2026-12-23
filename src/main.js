@@ -109,7 +109,7 @@ function editTodoFlow(id) {
   })
 }
 
-// preset: FOCUS_PRESET for "+ To-do time" (the form can still switch to Event).
+// preset: FOCUS_PRESET for "+ Focus time" (the form can still switch to Event).
 function addEventFlow(preset) {
   const day = defaultDay()
   openEventForm({

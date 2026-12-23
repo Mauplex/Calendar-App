@@ -40,7 +40,7 @@ test('edit one day with nothing different tombstones the day change', () => {
 })
 
 test('occurrences carry the series kind; old events without kind are ordinary events', () => {
-  const focus = { ...work, id: 'f', title: 'To-do time', start: 1080, end: 1200, kind: 'focus' }
+  const focus = { ...work, id: 'f', title: 'Focus time', start: 1080, end: 1200, kind: 'focus' }
   const x = editThisDay(focus, '2026-12-24', { start: 1110 }, 2)
   const d = doc([work, focus], { [x.id]: x })
   const [w, f] = occurrencesOn(d, '2026-12-24')
@@ -56,4 +56,12 @@ test('a day change cannot change the kind; this day and later can', () => {
   const d = doc([r.oldEvent, r.newEvent])
   expect(occurrencesOn(d, '2027-01-09')[0].kind).toBe('event')
   expect(occurrencesOn(d, '2027-01-10')[0].kind).toBe('focus')
+})
+
+import { displayTitle } from '../../src/model/recurrence.js'
+test('displayTitle: Focus time blocks titled blank or the old "To-do time" show as Focus time', () => {
+  expect(displayTitle({ kind: 'focus', title: 'To-do time' })).toBe('Focus time')
+  expect(displayTitle({ kind: 'focus', title: '' })).toBe('Focus time')
+  expect(displayTitle({ kind: 'focus', title: 'Study' })).toBe('Study')
+  expect(displayTitle({ kind: 'event', title: 'To-do time' })).toBe('To-do time')
 })

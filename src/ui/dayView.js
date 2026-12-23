@@ -1,5 +1,5 @@
 import { formatDuration } from '../lib/dates.js'
-import { occurrencesOn } from '../model/recurrence.js'
+import { occurrencesOn, displayTitle } from '../model/recurrence.js'
 import { effectiveStart } from '../model/store.js'
 import { formatRange, formatTime, todayKey } from '../lib/dates.js'
 import { chipHtml, escapeHtml } from './chip.js'
@@ -27,7 +27,7 @@ const hoursText = (h) => formatDuration(h)
 
 function summaryText(s) {
   const focus = s.focusHours > 0
-    ? ` · To-do time ${hoursText(s.focusHours)} (${hoursText(s.focusFreeHours)} free)` : ''
+    ? ` · Focus time ${hoursText(s.focusHours)} (${hoursText(s.focusFreeHours)} free)` : ''
   const base = `Events ${hoursText(s.eventHours)}${focus} · To-dos ${hoursText(s.todoHours)} (${hoursText(s.placedHours)} placed)`
   return s.freeAfter === null ? base : `${base} · Free after ${formatTime(s.freeAfter)}`
 }
@@ -62,7 +62,7 @@ export function renderDayView(root, {
 
   const toMinutes = (t) => Math.min(t.todo.hours * 60, DAY_MINUTES - t.start)
   const spanOf = (t) => ({ start: t.start, end: t.start + toMinutes(t) })
-  // To-do time blocks are containers for to-dos: a to-do over one is not a clash.
+  // Focus time blocks are containers for to-dos: a to-do over one is not a clash.
   const events = occurrences.filter((o) => o.kind !== 'focus')
   const focusBlocks = occurrences.filter((o) => o.kind === 'focus')
   const clashing = overlaps([
@@ -81,7 +81,7 @@ export function renderDayView(root, {
     const capCls = free < 0 ? ' over' : free === 0 ? ' full' : ''
     return `<div class="blk fo" data-event-id="${escapeHtml(f.eventId)}" data-date="${escapeHtml(f.date)}" ` +
       `style="top:${minutesToPx(f.start, HOUR_PX)}px;height:${minutesToPx(f.end - f.start, HOUR_PX) - 3}px">` +
-      `<div class="fo-head"><span class="fo-title">${escapeHtml(f.title)}<span class="fo-sep"> · </span>` +
+      `<div class="fo-head"><span class="fo-title">${escapeHtml(displayTitle(f))}<span class="fo-sep"> · </span>` +
       `<span class="fo-when">${spanText(f.start, f.end)}</span></span>` +
       `<span class="fo-cap${capCls}">${capacityText(free)}</span>` +
       (fills.get(f).length ? `<button type="button" class="fo-fill" title="Place waiting to-dos in this time">Fill</button>` : '') +
@@ -90,7 +90,7 @@ export function renderDayView(root, {
   const evHtml = events.map((o) =>
     `<div class="blk ev" data-event-id="${escapeHtml(o.eventId)}" data-date="${escapeHtml(o.date)}" ` +
     `style="top:${minutesToPx(o.start, HOUR_PX)}px;height:${minutesToPx(o.end - o.start, HOUR_PX) - 3}px">` +
-    `<b>${escapeHtml(o.title)}</b> <span class="when">${formatRange(o.start, o.end)}</span></div>`).join('')
+    `<b>${escapeHtml(displayTitle(o))}</b> <span class="when">${formatRange(o.start, o.end)}</span></div>`).join('')
   const tdHtml = placed.map((t) =>
     `<div class="blk td${inFocus(spanOf(t)) ? ' inset' : ''}${clashing.has(t.todo.id) ? ' clash' : ''}${toMinutes(t) <= 60 ? ' short' : ''}" data-id="${escapeHtml(t.todo.id)}" ` +
     `style="top:${minutesToPx(t.start, HOUR_PX)}px;height:${blockHeight(toMinutes(t))}px">` +
@@ -103,7 +103,7 @@ export function renderDayView(root, {
   const panel = phone
     ? `<div class="tray strip"><div class="strip-row">${chips || '<span class="empty">Nothing waiting to be placed</span>'}</div>` +
       `<div class="strip-foot"><div class="sum">${escapeHtml(summary)}</div>` +
-      (onAddFocus ? `<button type="button" class="btn fo-add">+ To-do time</button>` : '') + `</div></div>`
+      (onAddFocus ? `<button type="button" class="btn fo-add">+ Focus time</button>` : '') + `</div></div>`
     : `<aside class="tray"><h3>Not on the timeline yet</h3>` +
       `<p>Drag onto the timeline to give it a time.</p>${chips}<div class="sum">${escapeHtml(summary)}</div></aside>`
   const timeline =

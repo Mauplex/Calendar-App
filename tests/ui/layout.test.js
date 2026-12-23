@@ -114,13 +114,13 @@ test('gear button opens Appearance on PC and phone, only when onAppearance is gi
   }
 })
 
-test('PC toolbar has + To-do time right after + Event; the phone bottom bar keeps five buttons', () => {
+test('PC toolbar has + Focus time right after + Event; the phone bottom bar keeps five buttons', () => {
   const root = document.createElement('div')
   const calls = []
   renderLayout(root, { mode: 'pc', title: 'T', onAddTodo() {}, onAddEvent() {}, onAddFocus: () => calls.push('focus') })
   const acts = [...root.querySelectorAll('.bar [data-act]')].map((b) => b.dataset.act)
   expect(acts.slice(acts.indexOf('event'), acts.indexOf('event') + 2)).toEqual(['event', 'focus'])
-  expect(root.querySelector('[data-act="focus"]').textContent).toBe('+ To-do time')
+  expect(root.querySelector('[data-act="focus"]').textContent).toBe('+ Focus time')
   root.querySelector('[data-act="focus"]').click()
   expect(calls).toEqual(['focus'])
   renderLayout(root, { mode: 'pc', title: 'T' })
