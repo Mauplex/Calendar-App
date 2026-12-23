@@ -93,3 +93,28 @@ export function weekTemplate(doc, today) {
     a.start - b.start || a.end - b.end || String(a.title).localeCompare(String(b.title)))
   return { days, series, totals }
 }
+
+// Side-by-side lanes for one day's blocks (sorted by start): blocks that overlap, directly or
+// through others, share the width. -> [{ lane, of }] in the same order.
+export function lanes(blocks) {
+  const out = []
+  let cluster = []
+  let clusterEnd = -1
+  const close = () => {
+    const of = Math.max(0, ...cluster.map((i) => out[i].lane)) + 1
+    for (const i of cluster) out[i].of = of
+    cluster = []
+  }
+  blocks.forEach((b, i) => {
+    if (cluster.length && b.start >= clusterEnd) close()
+    // The first lane whose last block has ended.
+    const busy = new Set(cluster.filter((j) => blocks[j].end > b.start).map((j) => out[j].lane))
+    let lane = 0
+    while (busy.has(lane)) lane++
+    out[i] = { lane, of: 1 }
+    cluster.push(i)
+    clusterEnd = Math.max(clusterEnd, b.end)
+  })
+  if (cluster.length) close()
+  return out
+}

@@ -53,9 +53,21 @@ export function deleteEventEdit(store, event, scope, occurrenceDate, now) {
 // or after today ("this day and later"); one that starts later is changed in place.
 const splitDay = (series, today) => nextOccurrence(series, today) ?? today
 
+const sameDays = (a, b) => [...(a || [])].sort().join() === [...(b || [])].sort().join()
+// Whether fields would change the series (a kind-less series is an event).
+function changesSeries(series, fields) {
+  const kindOf = (k) => (k === 'focus' ? 'focus' : 'event')
+  if ('kind' in fields && kindOf(fields.kind) !== kindOf(series.kind)) return true
+  for (const f of ['title', 'start', 'end']) if (f in fields && fields[f] !== series[f]) return true
+  if ('until' in fields && (fields.until ?? null) !== (series.until ?? null)) return true
+  if (fields.repeat && (fields.repeat.kind !== series.repeat.kind || !sameDays(fields.repeat.days, series.repeat.days))) return true
+  return false
+}
+
 export function saveFromToday(store, series, fields, today, now) {
   const current = liveEvent(store, series)
   if (!current) return false
+  if (!changesSeries(current, fields)) return true
   if (current.from >= today) {
     store.putEvent({ ...current, ...fields, updatedAt: now })
     return true

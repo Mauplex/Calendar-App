@@ -135,3 +135,10 @@ test('from-today edits return false when the series is gone', () => {
   expect(saveFromToday(store, event, { start: 600 }, TODAY, 5)).toBe(false)
   expect(deleteFromToday(store, event, TODAY, 5)).toBe(false)
 })
+
+test('saveFromToday with nothing changed writes nothing', () => {
+  const { store, event } = setup(weekdays)
+  const before = store.getDoc()
+  expect(saveFromToday(store, event, { kind: undefined, title: 'Work', start: 540, end: 1020, repeat: { kind: 'weekdays', days: [] }, until: null }, TODAY, 5)).toBe(true)
+  expect(store.getDoc()).toBe(before)
+})

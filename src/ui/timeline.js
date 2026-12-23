@@ -1,6 +1,6 @@
 // Pure geometry and summary maths for the day timeline.
 
-import { daysBetween, formatDuration } from '../lib/dates.js'
+import { daysBetween, formatDuration, formatRange, formatTime } from '../lib/dates.js'
 
 export const HOUR_PX = 44
 export const DAY_MINUTES = 1440
@@ -92,4 +92,12 @@ export function daySummary(occurrences, todos) {
     end(p.end)
   }
   return { eventHours, focusHours, focusFreeHours, todoHours, placedHours, freeAfter: latest === null ? null : Math.min(latest, DAY_MINUTES) }
+}
+
+// "6–8 PM", or "11 AM–1 PM" when the two ends differ in AM/PM.
+export function spanText(start, end) {
+  const a = formatTime(start)
+  const b = formatTime(end)
+  const sa = a.slice(-2)
+  return sa === b.slice(-2) ? `${formatRange(start, end)} ${sa}` : `${a}–${b}`
 }

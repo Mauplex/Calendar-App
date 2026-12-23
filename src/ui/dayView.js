@@ -7,7 +7,7 @@ import { holidayOn } from '../lib/holidays.js'
 import { holidayArt } from './holidayArt.js'
 import { attachDrag, inRect, lift } from './drag.js'
 import {
-  HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, overlaps, daySummary, focusCapacity, capacityText, fillFocusBlock,
+  HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, overlaps, spanText, daySummary, focusCapacity, capacityText, fillFocusBlock,
 } from './timeline.js'
 
 const OPEN_AT_HOUR = 7
@@ -30,14 +30,6 @@ function summaryText(s) {
     ? ` · Focus time ${hoursText(s.focusHours)} (${hoursText(s.focusFreeHours)} free)` : ''
   const base = `Events ${hoursText(s.eventHours)}${focus} · To-dos ${hoursText(s.todoHours)} (${hoursText(s.placedHours)} placed)`
   return s.freeAfter === null ? base : `${base} · Free after ${formatTime(s.freeAfter)}`
-}
-
-// "6–8 PM", or "11 AM–1 PM" when the two ends differ in AM/PM.
-function spanText(start, end) {
-  const a = formatTime(start)
-  const b = formatTime(end)
-  const sa = a.slice(-2)
-  return sa === b.slice(-2) ? `${formatRange(start, end)} ${sa}` : `${a}–${b}`
 }
 
 function hourLines() {

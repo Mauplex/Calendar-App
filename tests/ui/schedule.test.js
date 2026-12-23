@@ -92,3 +92,12 @@ describe('weekTemplate', () => {
     expect(ids(weekTemplate(doc([a, b]), TODAY).days[3])).toEqual(['a', 'b'])
   })
 })
+
+import { lanes } from '../../src/ui/schedule.js'
+describe('lanes', () => {
+  test('overlapping blocks in a day sit side by side; others take the full width', () => {
+    const day = [{ start: 540, end: 1020 }, { start: 600, end: 660 }, { start: 1080, end: 1200 }]
+    expect(lanes(day)).toEqual([{ lane: 0, of: 2 }, { lane: 1, of: 2 }, { lane: 0, of: 1 }])
+    expect(lanes([{ start: 540, end: 600 }, { start: 600, end: 660 }])).toEqual([{ lane: 0, of: 1 }, { lane: 0, of: 1 }])
+  })
+})
