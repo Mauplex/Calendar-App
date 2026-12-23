@@ -115,7 +115,7 @@
 }
 
 /* Short to-do blocks on phone: keep the time clear of the checkbox */
-.dv.phone .blk.td.short .chip .chk { margin-right: -3px; }
+.dv.phone .blk.td.short .chip .chk { width: 30px; margin-left: -5px; margin-right: -3px; }
 
 /* Schedule on phone: day buttons, one day's column, then the list; the page scrolls. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
@@ -137,3 +137,5 @@
   .sch.phone .sch-week { padding: 14px calc(env(safe-area-inset-right) + 12px) 22px calc(env(safe-area-inset-left) + 12px); }
   .sch.phone .sch-row { min-height: 56px; }
 }
+/* Too narrow for the resize mark to clear the name; the grab area stays. */
+.dv.phone .blk.td.short .rz::after { display: none; }

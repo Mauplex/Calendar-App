@@ -117,3 +117,24 @@ test('phone: seven day buttons with today preselected, one column for the chosen
   const tue = render('phone', { weekday: 2 }).root
   expect(tue.querySelectorAll('.sch-col .sb')).toHaveLength(3)
 })
+
+test('Your week lists routines with ↻, days, duration and weekly time; the foot adds Routines; a click edits', () => {
+  const { s } = seed()
+  const r = s.addRoutine({ name: 'Review notes', hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', auto: true })
+  const calls = []
+  const { root } = render('pc', { onEditRoutine: (id) => calls.push(id) }, s)
+  const row = root.querySelector('.sch-row.rt')
+  expect(row.querySelector('.sch-rep').textContent).toBe('↻')
+  expect(row.textContent).toBe('↻Review notesEvery day · 30m3h 30m/week')
+  expect(root.querySelector('.sch-foot').textContent).toContain('Routines 3h 30m')
+  row.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  expect(calls).toEqual([r.id])
+})
+
+test('with only routines, the week list still shows', () => {
+  const s = createStore()
+  s.addRoutine({ name: 'Practice drills', hours: 0.75, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', auto: true })
+  const { root } = render('pc', {}, s)
+  expect(root.querySelector('.sch-empty')).toBeNull()
+  expect(root.querySelector('.sch-row.rt').textContent).toContain('Practice drills')
+})

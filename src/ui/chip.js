@@ -15,13 +15,10 @@ export function escapeHtml(s) {
 // A routine's past day that was not done.
 export const isMissed = (todo, today) => !!todo.routineId && !todo.done && todo.date < today
 
-// The due-date oval: label and color. A routine's day is due every day, so it is never urgent:
-// its oval is neutral, and a past day left undone reads "Missed" (never "Overdue").
+// The due-date oval: label and color. A routine's day is due on the day it is shown on, so it
+// has no oval (label null) except a neutral "Missed" on a past day left undone (never "Overdue").
 export function pillFor(todo, viewKey, today) {
-  if (todo.routineId) {
-    if (todo.done) return { label: formatDue(todo.due, viewKey), color: COLORS.done }
-    return { label: isMissed(todo, today) ? 'Missed' : formatDue(todo.due, viewKey), color: COLORS.gray }
-  }
+  if (todo.routineId) return { label: isMissed(todo, today) ? 'Missed' : null, color: todo.done ? COLORS.done : COLORS.gray }
   const u = urgency(todo.due, today, todo.done)
   return { label: u.overdue ? 'Overdue' : formatDue(todo.due, viewKey), color: u.color }
 }
@@ -40,9 +37,9 @@ export function chipHtml(todo, viewKey, today, { note, auto } = {}) {
     `<div class="chip${cls}" data-id="${escapeHtml(todo.id)}" style="--c:${p.color}">` +
     `<span class="row"><span class="lead">` +
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
-    `<span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span>` +
-    (auto ? `<span class="auto-tag" title="Placed automatically">Auto</span>` : '') + `</span>` +
-    `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span></span>` +
+    `<span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span></span>` +
+    (auto ? `<span class="auto-tag" title="Placed automatically">Auto</span>` : '') +
+    (p.label ? `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span>` : '') + `</span>` +
     `<b>${nameHtml(todo)}</b>` +
     (note ? `<span class="chip-note">${escapeHtml(note)}</span>` : '') + `</div>`
   )

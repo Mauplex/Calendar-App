@@ -116,3 +116,14 @@ test('selected-day list shows Focus time with its own line style', () => {
   expect(line.className).toBe('evl fo')
   expect(line.textContent).toBe('Focus time 6–8')
 })
+
+test('routine days count as neutral dots and list in the selected day with ↻', () => {
+  const s = createStore()
+  s.addRoutine({ name: 'Review notes', hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-18', auto: true })
+  const root = document.createElement('div')
+  renderMonthPhone(root, { store: s, year: 2026, month0: 11, today: TODAY, selectedDay: TODAY })
+  expect(root.querySelectorAll('[data-day="2026-12-17"] .dot')).toHaveLength(0)
+  expect(root.querySelector('[data-day="2026-12-18"] .dot').style.getPropertyValue('--c')).toBe('#9aa5ad') // missed: neutral
+  expect(root.querySelectorAll('[data-day="2026-12-31"] .dot')).toHaveLength(1)
+  expect(root.querySelector('.sel .chip .rep')).not.toBeNull()
+})

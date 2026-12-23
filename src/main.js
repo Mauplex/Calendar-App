@@ -2,6 +2,7 @@ import { openLocalDb } from './storage/localDb.js'
 import { createStore, emptyDoc, effectivePlanned } from './model/store.js'
 import { formValuesFor, saveEventEdit, deleteEventEdit, saveFromToday, deleteFromToday } from './model/eventEdits.js'
 import { nextOccurrence } from './model/recurrence.js'
+import { saveRoutineInstanceEdit, deleteRoutineInstance, saveRoutineFromToday, deleteRoutineFromToday } from './model/routineEdits.js'
 import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet, FOCUS_PRESET } from './ui/forms.js'
 import { loadAppearance, saveAppearance, applyAppearance } from './ui/appearance.js'
 import { showToast } from './ui/toast.js'
@@ -88,17 +89,43 @@ const state = { view: 'month', year: 0, month0: 0, selectedDay: null, dayKey: nu
 // selectedDay is the day highlighted in the phone month (defaults to today).
 const defaultDay = () => defaultNewItemDay({ ...state, mode: layoutMode(), today: todayKey() })
 
+// A new to-do set to repeat becomes a routine starting on its planned day.
 function addTodoFlow() {
-  openTodoForm({ defaultDay: defaultDay(), onSave: (fields) => store.addTodo(fields) })
+  openTodoForm({
+    defaultDay: defaultDay(),
+    onSave: ({ repeat, auto, planned, ...fields }) => {
+      if (repeat) store.addRoutine({ ...fields, repeat, auto, from: planned })
+      else store.addTodo({ ...fields, planned })
+    },
+  })
 }
 
 const TODO_GONE = 'This to-do was deleted on another device.'
 const EVENT_GONE = 'This event was deleted on another device.'
-const todoIsLive = (id) => !!store.getDoc().todos[id] && !store.getDoc().todos[id].deleted
+const ROUTINE_GONE = 'This repeating to-do was deleted on another device.'
+const todoIsLive = (id) => !!store.getTodo(id)
+
+// A routine's day: this day only, or this day and later.
+function editRoutineDayFlow(todo) {
+  const routine = store.routineFor(todo.routineId)
+  if (!routine) return
+  openTodoForm({
+    todo,
+    routine,
+    defaultDay: todo.date,
+    onSave: (fields, scope) => {
+      if (!saveRoutineInstanceEdit(store, todo, fields, scope, todayKey(), Date.now())) showToast(ROUTINE_GONE)
+    },
+    onDelete: (scope) => {
+      if (!deleteRoutineInstance(store, todo, scope, Date.now())) showToast(ROUTINE_GONE)
+    },
+  })
+}
 
 function editTodoFlow(id) {
   if (!todoIsLive(id)) return
-  const todo = store.getDoc().todos[id]
+  const todo = store.getTodo(id)
+  if (todo.routineId) { editRoutineDayFlow(todo); return }
   const today = todayKey()
   openTodoForm({
     todo: { ...todo, planned: effectivePlanned(todo, today) },
@@ -177,6 +204,23 @@ function editScheduleFlow(id) {
   })
 }
 
+// Schedule tab: a routine, edited from today on.
+function editRoutineFlow(id) {
+  const routine = store.routineFor(id)
+  if (!routine) return
+  openTodoForm({
+    routine,
+    defaultDay: todayKey(),
+    schedule: true,
+    onSave: (fields) => {
+      if (!saveRoutineFromToday(store, routine, fields, todayKey(), Date.now())) showToast(ROUTINE_GONE)
+    },
+    onDelete: () => {
+      if (!deleteRoutineFromToday(store, routine, todayKey(), Date.now())) showToast(ROUTINE_GONE)
+    },
+  })
+}
+
 function renderSchedulePage(today) {
   const root = document.getElementById('root')
   const mode = layoutMode()
@@ -199,6 +243,7 @@ function renderSchedulePage(today) {
     weekday: state.schedDay ?? weekday(today),
     ...(scrollTop === undefined ? {} : { scrollTop }),
     onEdit: editScheduleFlow,
+    onEditRoutine: editRoutineFlow,
     onRetime: (id, changes) => {
       const series = store.getDoc().events[id]
       if (!series || !saveFromToday(store, series, changes, todayKey(), Date.now())) showToast(EVENT_GONE)
@@ -254,7 +299,7 @@ function setView(view) {
 const viewOptions = () => ({ view: state.view, onView: setView, onAppearance: openAppearance })
 
 const toggleDone = (id) => {
-  const todo = store.getDoc().todos[id]
+  const todo = store.getTodo(id)
   if (todo) store.updateTodo(id, { done: !todo.done }, todayKey())
 }
 

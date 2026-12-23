@@ -60,3 +60,11 @@ test('Focus time prints as its own, distinguishable line', () => {
   expect(line.className).toBe('evl fo')
   expect(line.textContent).toBe('Focus time 6–8')
 })
+
+test('routine days print on their days with ↻', () => {
+  const s = createStore()
+  s.addRoutine({ name: 'Review notes', hours: 0.5, repeat: { kind: 'weekdays', days: [] }, from: '2026-12-01', auto: true })
+  const el = buildPrintMonth(s, 2026, 11, '2026-12-01')
+  expect(el.querySelector('[data-day="2026-12-01"] .chip').textContent).toContain('↻Review notes')
+  expect(el.querySelectorAll('[data-day="2026-12-05"] .chip')).toHaveLength(0) // Saturday
+})

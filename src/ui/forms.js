@@ -135,46 +135,127 @@ function durationFields(hours) {
     `<select name="h" aria-label="Hours">${hOpts}</select><select name="m" aria-label="Minutes">${mOpts}</select></div></div>`
 }
 
-export function openTodoForm({ todo, defaultDay, onSave, onDelete }) {
+// Repeat dropdown and the day toggles for "Chosen days" (shared by the to-do and event forms).
+const REPEAT_OPTIONS = [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['days', 'Chosen days']]
+function repeatHtml(repeat, withNone) {
+  const toggles = DOW.map((d, i) =>
+    `<button type="button" class="dow-toggle" data-dow="${i}" aria-pressed="${repeat.days?.includes(i) ? 'true' : 'false'}">${d}</button>`).join('')
+  return `<label>Repeat<select name="repeat">` +
+    REPEAT_OPTIONS.filter(([v]) => withNone || v !== 'none')
+      .map(([v, l]) => `<option value="${v}"${repeat.kind === v ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select></label>` +
+    `<div class="dow-row"${repeat.kind === 'days' ? '' : ' hidden'}>${toggles}</div>` +
+    `<div class="err" data-error="days"></div>`
+}
+function wireRepeat(form) {
+  const row = form.querySelector('.dow-row')
+  form.elements.repeat.addEventListener('change', () => { row.hidden = form.elements.repeat.value !== 'days' })
+  row.addEventListener('click', (e) => {
+    const b = e.target.closest('.dow-toggle')
+    if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')
+  })
+  // -> { kind, days }
+  return () => {
+    const kind = form.elements.repeat.value
+    const days = kind === 'days'
+      ? [...row.querySelectorAll('.dow-toggle')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.dow))
+      : []
+    return { kind, days }
+  }
+}
+
+// The to-do form. Four uses:
+// - a new to-do (todo and routine left out): it can be set to repeat, which makes a routine
+//   starting on its planned day; fields then carry repeat and auto instead of due;
+// - an existing to-do;
+// - a routine's day (todo has routineId, routine given): it asks "This day only" (the default:
+//   name, time, planned day, done) or "This day and later" (name, time, repeat, auto-schedule);
+// - a routine from the Schedule tab (routine given, schedule true): edits apply from today on.
+// onSave(fields, scope) and onDelete(scope); scope is 'day' or 'later' for a routine.
+export function openTodoForm({ todo, routine, defaultDay, schedule = false, onSave, onDelete }) {
+  const isNew = !todo && !routine
+  const instance = !!todo?.routineId && !!routine
   const planned = todo?.planned ?? defaultDay
   const due = todo?.due ?? planned
+  const repeat = routine?.repeat ?? { kind: 'none', days: [] }
+  const auto = routine?.auto ?? true
+  const title = isNew ? 'New to-do' : routine ? 'Edit repeating to-do' : 'Edit to-do'
+  const scopeHtml = instance
+    ? `<div class="scope" role="radiogroup" aria-label="Change">` +
+      `<label class="check"><input type="radio" name="scope" value="day" checked> This day only</label>` +
+      `<label class="check"><input type="radio" name="scope" value="later"> This day and later</label></div>`
+    : ''
   const { dlg, close } = openDialog(
-    `<form class="sheet-form" novalidate><h2>${todo ? 'Edit to-do' : 'New to-do'}</h2>` +
-    `<label>Name<input name="name" type="text" value="${escapeHtml(todo?.name ?? '')}" autocomplete="off"></label>` +
+    `<form class="sheet-form" novalidate><h2>${title}</h2>` + scopeHtml +
+    (schedule ? `<p class="sched-note">Changes apply from today on.</p>` : '') +
+    `<label>Name<input name="name" type="text" value="${escapeHtml(todo?.name ?? routine?.name ?? '')}" autocomplete="off"></label>` +
     `<div class="err" data-error="name"></div>` +
-    durationFields(todo?.hours ?? 1) +
+    durationFields(todo?.hours ?? routine?.hours ?? 1) +
     `<div class="err" data-error="hours"></div>` +
-    `<label>Due<input name="due" type="date" value="${escapeHtml(due)}"></label>` +
-    `<label>Planned day<input name="planned" type="date" value="${escapeHtml(planned)}"></label>` +
-    (todo ? `<label class="check"><input name="done" type="checkbox"${todo.done ? ' checked' : ''}> Done</label>` : '') +
+    (isNew || routine ? `<div class="rep-fields">${repeatHtml(repeat, isNew)}` +
+      `<label class="check auto-row"><input name="auto" type="checkbox"${auto ? ' checked' : ''}> Auto-schedule into Focus time</label></div>` : '') +
+    `<label class="due-row">Due<input name="due" type="date" value="${escapeHtml(due)}"></label>` +
+    `<label class="planned-row"><span class="planned-label">Planned day</span><input name="planned" type="date" value="${escapeHtml(planned)}"></label>` +
+    (todo ? `<label class="check done-row"><input name="done" type="checkbox"${todo.done ? ' checked' : ''}> Done</label>` : '') +
     `<div class="sheet-actions">` +
-    (todo && onDelete ? `<button type="button" class="btn big danger" data-act="delete">Delete</button>` : '') +
+    ((todo || schedule) && onDelete ? `<button type="button" class="btn big danger" data-act="delete">Delete</button>` : '') +
     `<button type="button" class="btn big" data-act="cancel">Cancel</button>` +
     `<button type="submit" class="btn big primary">Save</button></div></form>`,
   )
   const form = dlg.querySelector('form')
   const field = (n) => form.elements[n]
+  const shown = (sel, on) => { const el = form.querySelector(sel); if (el) el.hidden = !on }
+  const readRepeat = isNew || routine ? wireRepeat(form) : () => ({ kind: 'none', days: [] })
+  const scope = () => (instance ? form.querySelector('[name=scope]:checked').value : schedule ? 'later' : undefined)
+  // Which rows show: the routine's rule for "later" and the Schedule tab, the day's fields otherwise.
+  const layout = () => {
+    const series = schedule || scope() === 'later'
+    const repeating = readRepeat().kind !== 'none'
+    shown('.rep-fields', isNew || series)
+    shown('.auto-row', repeating)
+    shown('.due-row', !routine && !repeating)
+    shown('.planned-row', !schedule && !series)
+    shown('.done-row', !series)
+    form.querySelector('.planned-label').textContent = isNew && repeating ? 'Starts' : 'Planned day'
+  }
+  layout()
+  form.addEventListener('change', (e) => { if (['scope', 'repeat'].includes(e.target.name)) layout() })
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     clearErrors(dlg)
     const name = field('name').value.trim()
     const hours = Number(field('h').value) + Number(field('m').value) / 60
+    const rep = readRepeat()
+    const series = schedule || scope() === 'later'
     let ok = true
     if (!name) { setError(dlg, 'name', 'Give it a name'); ok = false }
     if (!(hours >= 0.25)) { setError(dlg, 'hours', 'Pick at least 15 minutes'); ok = false }
+    if ((isNew || series) && rep.kind === 'days' && rep.days.length === 0) { setError(dlg, 'days', 'Pick at least one day'); ok = false }
     if (!ok) return
     const plannedDay = field('planned').value || defaultDay
-    const fields = { name, hours, due: field('due').value || plannedDay, planned: plannedDay }
-    if (todo) fields.done = field('done').checked
+    let fields
+    if (routine && series) fields = { name, hours, repeat: rep, auto: field('auto').checked }
+    else if (routine) fields = { name, hours, planned: plannedDay, done: field('done').checked }
+    else if (rep.kind !== 'none') fields = { name, hours, planned: plannedDay, repeat: rep, auto: field('auto').checked }
+    else {
+      fields = { name, hours, due: field('due').value || plannedDay, planned: plannedDay }
+      if (todo) fields.done = field('done').checked
+    }
     close()
-    onSave(fields)
+    if (instance || schedule) onSave(fields, scope())
+    else onSave(fields)
   })
   dlg.addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-act]')
     if (!b) return
     if (b.dataset.act === 'cancel') close()
     else if (b.dataset.act === 'delete') {
-      if (await confirmDialog('Delete this to-do?', 'Delete')) { close(); onDelete() }
+      if (schedule) {
+        if (await confirmDialog(`Remove ${routine.name} from your schedule from today on?`, 'Remove')) { close(); onDelete('later') }
+      } else if (instance) {
+        close()
+        scopeDialog('Delete this day only, or this day and all later days?', (picked) => onDelete(picked))
+      } else if (await confirmDialog('Delete this to-do?', 'Delete')) { close(); onDelete() }
     }
   })
 }
@@ -203,8 +284,6 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, sched
   // An old block titled "To-do time" shows as Focus time; saved unchanged it keeps its stored
   // title, so no day change is made just for the new name.
   const shownTitle = init ? displayTitle({ kind, title: init.title ?? '' }) : ''
-  const toggles = DOW.map((d, i) =>
-    `<button type="button" class="dow-toggle" data-dow="${i}" aria-pressed="${repeat.days?.includes(i) ? 'true' : 'false'}">${d}</button>`).join('')
   const noteHtml = schedule && event ? `<p class="sched-note">Changes apply from today on.</p>` : ''
   const scopeHtml = repeating
     ? `<div class="scope" role="radiogroup" aria-label="Change">` +
@@ -225,13 +304,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, sched
     `<label>End<input name="end" type="time" step="900" value="${toHhmm(init?.end ?? 600)}"></label></div>` +
     `<div class="err" data-error="end"></div>` +
     `<div class="series"${repeating ? ' hidden' : ''}>` +
-    `<label>Repeat<select name="repeat">` +
-    [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['days', 'Chosen days']]
-      .filter(([v]) => !schedule || v !== 'none')
-      .map(([v, l]) => `<option value="${v}"${repeat.kind === v ? ' selected' : ''}>${l}</option>`).join('') +
-    `</select></label>` +
-    `<div class="dow-row"${repeat.kind === 'days' ? '' : ' hidden'}>${toggles}</div>` +
-    `<div class="err" data-error="days"></div>` +
+    repeatHtml(repeat, !schedule) +
     `<label>Until (optional)<input name="until" type="date" value="${escapeHtml(event?.until ?? '')}"></label>` +
     `<div class="err" data-error="until"></div></div>` +
     `<div class="sheet-actions">` +
@@ -250,7 +323,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, sched
     clearErrors(dlg)
   })
   const form = dlg.querySelector('form')
-  const row = dlg.querySelector('.dow-row')
+  const readRepeat = wireRepeat(form)
   const series = dlg.querySelector('.series')
   const scope = () => {
     if (schedule) return event ? 'later' : undefined
@@ -258,11 +331,6 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, sched
   }
   form.addEventListener('change', (e) => {
     if (e.target.name === 'scope') series.hidden = kindSeg.hidden = scope() === 'day'
-  })
-  form.elements.repeat.addEventListener('change', () => { row.hidden = form.elements.repeat.value !== 'days' })
-  row.addEventListener('click', (e) => {
-    const b = e.target.closest('.dow-toggle')
-    if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')
   })
   form.addEventListener('submit', (e) => {
     e.preventDefault()
@@ -273,10 +341,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, sched
     const start = toMinutes(form.elements.start.value || '00:00')
     const end = toMinutes(form.elements.end.value || '00:00')
     const eventKind = kind
-    const repeatKind = form.elements.repeat.value
-    const days = repeatKind === 'days'
-      ? [...row.querySelectorAll('.dow-toggle')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.dow))
-      : []
+    const { kind: repeatKind, days } = readRepeat()
     const until = form.elements.until.value || null
     const seriesShown = !series.hidden
     let ok = true

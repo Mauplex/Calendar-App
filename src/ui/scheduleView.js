@@ -5,7 +5,7 @@ import { formatDuration, formatRange, formatTime, parseKey, weekday, daysBetween
 import { escapeHtml } from './chip.js'
 import { attachDrag } from './drag.js'
 import { HOUR_PX, DAY_MINUTES, snap, pxToMinutes, minutesToPx, spanText } from './timeline.js'
-import { weekTemplate, daysSummary, weeklyMinutes, lanes } from './schedule.js'
+import { weekTemplate, daysSummary, weeklyMinutes, lanes, scheduleRoutines, routineWeeklyMinutes } from './schedule.js'
 import { displayTitle } from '../model/recurrence.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -63,9 +63,22 @@ function rowHtml(series, today) {
     `<span class="sch-hrs">${hours(weeklyMinutes(series))}/week</span></button>`
 }
 
+// A repeating to-do: "Review notes · Every day · 30m · 3h 30m/week".
+function routineRowHtml(routine, today) {
+  const meta = [daysSummary(routine.repeat), formatDuration(routine.hours)]
+  if (routine.from > today) meta.push(`from ${shortDate(routine.from, today)}`)
+  if (routine.until) meta.push(`until ${shortDate(routine.until, today)}`)
+  return `<button type="button" class="sch-row rt" data-rid="${escapeHtml(routine.id)}">` +
+    `<span class="sch-rep" role="img" aria-label="Repeats">↻</span>` +
+    `<span class="sch-main"><span class="sch-name">${escapeHtml(routine.name)}</span>` +
+    `<span class="sch-meta">${meta.map(escapeHtml).join('<span class="sep"> · </span>')}</span></span>` +
+    `<span class="sch-hrs">${hours(routineWeeklyMinutes(routine))}/week</span></button>`
+}
+
 function footText(totals) {
   const parts = [`Events ${hours(totals.event)}`]
   if (totals.focus > 0) parts.push(`Focus time ${hours(totals.focus)}`)
+  if (totals.routines > 0) parts.push(`Routines ${hours(totals.routines)}`)
   return `${parts.join(' · ')} per week`
 }
 
@@ -73,13 +86,15 @@ function footText(totals) {
 // across re-renders; without it the grid opens an hour before the earliest block.
 export function renderSchedule(root, {
   store, today, mode, weekday: shownDay = weekday(today), scrollTop,
-  onEdit, onRetime, onAdd, onSelectDay,
+  onEdit, onEditRoutine, onRetime, onAdd, onSelectDay,
 }) {
   const phone = mode === 'phone'
   const t = weekTemplate(store.getDoc(), today)
+  const routines = scheduleRoutines(store.getDoc(), today)
+  const totals = { ...t.totals, routines: routines.reduce((sum, r) => sum + routineWeeklyMinutes(r), 0) }
   const todayW = weekday(today)
 
-  if (t.series.length === 0) {
+  if (t.series.length === 0 && routines.length === 0) {
     root.innerHTML = `<div class="sch ${phone ? 'phone' : 'pc'}"><div class="sch-empty">` +
       `<p>Nothing in your schedule yet. Add your work shifts, classes and focus time.</p>` +
       `<button type="button" class="btn primary" data-act="sched-add">+ Add</button></div></div>`
@@ -98,7 +113,8 @@ export function renderSchedule(root, {
   const grid = `<div class="sch-wrap">${dows}<div class="sch-tl" style="height:${TIMELINE_PX}px">${hourLines()}` +
     `<div class="sch-cols" style="--cols:${shown.length}">${shown.map((w) => columnHtml(t.days[w], w)).join('')}</div></div></div>`
   const list = `<section class="sch-week"><h3>Your week</h3><div class="sch-list">` +
-    t.series.map((s) => rowHtml(s, today)).join('') + `</div><p class="sch-foot">${escapeHtml(footText(t.totals))}</p></section>`
+    t.series.map((s) => rowHtml(s, today)).join('') + routines.map((r) => routineRowHtml(r, today)).join('') +
+    `</div><p class="sch-foot">${escapeHtml(footText(totals))}</p></section>`
 
   root.innerHTML = `<div class="sch ${phone ? 'phone' : 'pc'}">${head}${grid}${list}</div>`
 
@@ -162,6 +178,8 @@ export function renderSchedule(root, {
   sch.addEventListener('click', (e) => {
     const day = e.target.closest('.sch-day')
     if (day) { onSelectDay?.(Number(day.dataset.w)); return }
+    const rt = e.target.closest('.sch-row.rt')
+    if (rt) { onEditRoutine?.(rt.dataset.rid); return }
     const item = e.target.closest('.sb, .sch-row')
     if (item && !e.target.closest('.rz')) onEdit?.(item.dataset.sid)
   })

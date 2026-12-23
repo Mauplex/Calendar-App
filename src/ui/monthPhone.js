@@ -1,8 +1,7 @@
 import { formatDuration } from '../lib/dates.js'
 import { monthGrid, parseKey } from '../lib/dates.js'
-import { urgency } from '../model/urgency.js'
 import { occurrencesOn } from '../model/recurrence.js'
-import { chipHtml, escapeHtml, eventLineHtml } from './chip.js'
+import { chipHtml, escapeHtml, eventLineHtml, pillFor } from './chip.js'
 import { holidayOn } from '../lib/holidays.js'
 import { holidayArt } from './holidayArt.js'
 
@@ -15,7 +14,7 @@ const SWIPE_PX = 60
 function cellHtml(key, store, today, selectedDay, month0) {
   const open = store.todosFor(key, today).filter((t) => !t.done)
   const dots = open.slice(0, MAX_DOTS)
-    .map((t) => `<span class="dot" style="--c:${urgency(t.due, today, false).color}"></span>`).join('')
+    .map((t) => `<span class="dot" style="--c:${pillFor(t, key, today).color}"></span>`).join('')
   const art = holidayArt(holidayOn(key))
   const more = open.length > MAX_DOTS ? `<span class="more">+${open.length - MAX_DOTS}</span>` : ''
   const cls = [

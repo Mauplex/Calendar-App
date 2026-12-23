@@ -546,3 +546,28 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 /* Skins only change corners here. */
 :root[data-skin=classic] .blk.sb, :root[data-skin=classic] .sch-row { border-radius: 4px; }
 :root[data-skin=minimal] .blk.sb, :root[data-skin=minimal] .sch-row { border-radius: 14px; }
+
+/* Repeating to-dos (routines). ↻ before the name; "Auto" on ones placed in Focus time by
+   themselves; a past day left undone is muted with a dashed edge. */
+.rep { display: inline-block; margin-right: 4px; font-weight: 600; color: var(--focus); }
+.auto-tag { font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1;
+  padding: 2px 5px; border-radius: 4px; color: color-mix(in srgb, var(--focus) 80%, var(--ink));
+  background: color-mix(in srgb, var(--focus) 14%, transparent); cursor: help; }
+.chip-note { display: block; margin-top: 3px; font-size: 11px; color: var(--mute); font-style: italic; }
+.chip.missed, .blk.td.missed { opacity: 0.6; }
+.chip.missed { border-style: dashed; border-color: var(--tray-dash); }
+.blk.td.missed { border-style: dashed; }
+.blk.td.auto { border-color: color-mix(in srgb, var(--focus) 45%, var(--chip-edge)); }
+.auto-tag { margin-left: auto; }
+.blk.td.short .chip .auto-tag { order: 3; flex: none; }
+/* 30 minutes or less: one centered line, with no room for the resize bar's mark. */
+.blk.td.tiny { display: flex; align-items: center; padding-top: 0; padding-bottom: 0; }
+.blk.td.tiny .chip { flex: 1; min-width: 0; padding-top: 0; padding-bottom: 0; }
+.blk.td.tiny .rz::after { display: none; }
+.blk.td.short .chip .lead, .blk.td.short .chip .chk { flex: none; }
+.blk.td.short .rz::after { bottom: 1px; }
+.blk.td.missed .auto-tag { display: none; }
+.sheet-form [hidden] { display: none; }
+.rep-fields { display: flex; flex-direction: column; gap: 10px; }
+.sch-rep { flex: none; width: 22px; height: 22px; display: grid; place-items: center; margin: 0 -6px; border-radius: 50%;
+  font-weight: 700; font-size: 14px; color: var(--focus); background: color-mix(in srgb, var(--focus) 16%, transparent); }

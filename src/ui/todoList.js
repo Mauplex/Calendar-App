@@ -71,7 +71,7 @@ function rowHtml(todo, today) {
     `<input type="checkbox" class="chk" aria-label="Done"${todo.done ? ' checked' : ''}>` +
     `<div class="tmain"><b>${nameHtml(todo)}</b>` +
     `<div class="tmeta"><span class="hrs">${escapeHtml(formatDuration(todo.hours))}</span>` +
-    `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span>` +
+    (p.label ? `<span class="pill" style="--c:${p.color}">${escapeHtml(p.label)}</span>` : '') +
     `<button type="button" class="planned" data-day="${planned}">Planned ${plannedLabel(planned, today)}</button>` +
     `</div></div></li>`
   )
