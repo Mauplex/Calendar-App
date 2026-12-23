@@ -71,3 +71,15 @@ test('apply adds a theme-color meta when there is none', () => {
   expect(document.querySelector('meta[name="theme-color"]').content).toBe('#12161a')
 })
 
+test('every color scheme in theme.css sets the same CSS variables as Midnight (incl. --focus)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(`${process.cwd()}/src/styles/theme.css`, 'utf8')
+  const varsOf = (selector) => {
+    const start = css.indexOf(`${selector} {`)
+    const body = css.slice(start, css.indexOf('}', start))
+    return [...body.matchAll(/--([\w-]+):/g)].map((m) => m[1]).sort()
+  }
+  const base = varsOf(':root')
+  expect(base).toContain('focus')
+  for (const c of COLORS.filter((x) => x !== 'midnight')) expect(varsOf(`:root[data-color=${c}]`)).toEqual(base)
+})

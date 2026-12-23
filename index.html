@@ -10,8 +10,8 @@
       // Apply the saved color scheme and skin before the first paint (see src/ui/appearance.js).
       try {
         var a = JSON.parse(localStorage.getItem('calendar.appearance') || 'null') || {}
-        var tc = { midnight: '#12161a', paper: '#f4f1ea', ocean: '#0a1a24' }
-        var c = ['midnight', 'paper', 'ocean'].indexOf(a.color) >= 0 ? a.color : 'midnight'
+        var tc = { midnight: '#12161a', paper: '#f4f1ea', ocean: '#0a1a24', sunset: '#1f1416', forest: '#0f1a14', neon: '#0a0a10' }
+        var c = tc.hasOwnProperty(a.color) ? a.color : 'midnight'
         var k = ['cards', 'classic', 'minimal'].indexOf(a.skin) >= 0 ? a.skin : 'cards'
         document.documentElement.setAttribute('data-color', c)
         document.documentElement.setAttribute('data-skin', k)
