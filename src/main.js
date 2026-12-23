@@ -3,8 +3,13 @@ import { createStore, emptyDoc, effectivePlanned } from './model/store.js'
 import { formValuesFor, saveEventEdit, deleteEventEdit, saveFromToday, deleteFromToday } from './model/eventEdits.js'
 import { nextOccurrence } from './model/recurrence.js'
 import { saveRoutineInstanceEdit, deleteRoutineInstance, saveRoutineFromToday, deleteRoutineFromToday } from './model/routineEdits.js'
-import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet, FOCUS_PRESET } from './ui/forms.js'
-import { loadAppearance, saveAppearance, applyAppearance } from './ui/appearance.js'
+import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet, confirmDialog, FOCUS_PRESET } from './ui/forms.js'
+import {
+  loadAppearance, saveAppearance, applyAppearance, COLORS, COLOR_LABELS, COLOR_DESCS, colorRef, celebrateRef,
+} from './ui/appearance.js'
+import { CELEBRATIONS, CELEBRATION_LABELS } from './ui/celebrate.js'
+import { rankChipHtml, openProgressSheet } from './ui/progressSheet.js'
+import { buy, UNLOCK_PRICES } from './model/shop.js'
 import { showToast } from './ui/toast.js'
 import { openActualTimePrompt } from './ui/actualTime.js'
 import { flashXp, celebrate } from './ui/celebrate.js'
@@ -81,10 +86,57 @@ function refreshStatus() {
 // script loads; boot applies it again in case that inline script could not run.
 const appStorage = (() => { try { return window.localStorage } catch { return null } })()
 let appearance = loadAppearance(appStorage)
+const setAppearance = (a) => { appearance = applyAppearance(document, saveAppearance(appStorage, a)) }
 function openAppearance() {
   openAppearanceSheet({
     appearance,
-    onChange: (a) => { appearance = applyAppearance(document, saveAppearance(appStorage, a)) },
+    unlocked: progressNow().unlocked,
+    onChange: setAppearance,
+    // A locked look: buy it first (refused, with a note, when the balance is short).
+    onUnlock: async ({ ref, price, label }) => {
+      const short = price - progressNow().balance
+      if (short > 0) { showToast(`${label} needs ${short.toLocaleString('en-US')} more CP`); return false }
+      if (!(await confirmDialog(`Unlock ${label} for ${price.toLocaleString('en-US')} CP?`, 'Unlock', 'primary'))) return false
+      const entry = buy(store, todayKey(), { kind: 'unlock', cost: price, ref, label })
+      if (entry) celebrate(appearance.celebrate)
+      return !!entry
+    },
+  })
+}
+
+// Looks offered in the Progress sheet's shop (free ones can be switched to there too).
+const SWATCHES = { confetti: '🎉', sparks: '✨', fireworks: '🎆' }
+const CELEBRATE_DESCS = { confetti: 'A burst of confetti', sparks: 'A ring of bright sparks', fireworks: 'Three fireworks shells' }
+const looks = () => ({
+  colors: COLORS.map((id) => ({
+    kind: 'color', id, ref: colorRef(id), label: COLOR_LABELS[id], desc: COLOR_DESCS[id], price: UNLOCK_PRICES[colorRef(id)],
+    preview: `<span class="pg-sw" style="--sw:var(--sw-${id})" aria-hidden="true"></span>`,
+  })),
+  celebrations: CELEBRATIONS.map((id) => ({
+    kind: 'celebrate', id, ref: celebrateRef(id), label: CELEBRATION_LABELS[id], desc: CELEBRATE_DESCS[id],
+    price: UNLOCK_PRICES[celebrateRef(id)], preview: `<span class="pg-sw emoji" aria-hidden="true">${SWATCHES[id]}</span>`,
+  })),
+  current: appearance,
+})
+const BOUGHT = {
+  reward: (e) => `Enjoy ${e.label}!`,
+  freeze: () => 'Streak protected',
+  pass: (e) => `Due date moved: ${e.label}`,
+  boost: (e) => `Double XP set: ${e.label}`,
+  unlock: (e) => `${e.label} unlocked`,
+}
+function openProgress() {
+  openProgressSheet({
+    store,
+    today: todayKey(),
+    nowMinutes: nowMinutes(),
+    looks,
+    onUse: (kind, id) => setAppearance({ ...appearance, [kind]: id }),
+    onBought: (entry, { kind, id }) => {
+      if (kind) setAppearance({ ...appearance, [kind]: id })
+      celebrate(appearance.celebrate)
+      showToast(BOUGHT[entry.kind](entry))
+    },
   })
 }
 
@@ -305,6 +357,7 @@ function setView(view) {
 // Routines: in the PC toolbar everywhere; on the phone in the To-dos tab's header.
 const viewOptions = () => ({
   view: state.view, onView: setView, onAppearance: openAppearance,
+  rankHtml: rankChipHtml(progressNow()), onProgress: openProgress,
   onRoutines: layoutMode() === 'pc' || state.view === 'todos' ? () => openRoutines() : undefined,
 })
 
@@ -446,9 +499,24 @@ function renderTodos(today) {
   content.scrollTop = prevScroll
 }
 
+// Rank up: a toast and a celebration when the level goes up (not on the first render).
+let shownLevel = null
+function checkRankUp() {
+  const p = progressNow()
+  if (shownLevel !== null && p.level > shownLevel) {
+    showToast(`Rank up! ${p.rank.label}`)
+    celebrate(appearance.celebrate)
+  }
+  shownLevel = p.level
+}
+
 // A store change or sync during a drag would replace the dragged element: wait for the drag to end.
 let renderDeferred = false
 function render() {
+  renderView()
+  if (store) checkRankUp()
+}
+function renderView() {
   if (isDragging()) {
     if (!renderDeferred) {
       renderDeferred = true

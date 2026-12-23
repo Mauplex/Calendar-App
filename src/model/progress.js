@@ -197,7 +197,10 @@ export function computeProgress(doc, today) {
   }
   const badges = BADGES.map((b) => {
     const value = b.value(stats)
-    return { id: b.id, name: b.name, desc: b.desc, icon: b.icon, goal: b.goal, progress: Math.min(value, b.goal), earned: value >= b.goal }
+    return {
+      id: b.id, name: b.name, desc: b.desc, icon: b.icon, rank: b.rank ?? null,
+      goal: b.goal, progress: Math.min(value, b.goal), earned: value >= b.goal,
+    }
   })
   return {
     xp,

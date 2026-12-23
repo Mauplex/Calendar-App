@@ -1,20 +1,34 @@
 // Color scheme and skin (layout), saved per device. index.html has a tiny inline copy of
 // loadAppearance + applyAppearance so the page never flashes the wrong colors: keep them in step.
 
-export const COLORS = ['midnight', 'paper', 'ocean']
+import { CELEBRATIONS } from './celebrate.js'
+
+// Sunset, Forest and Neon are unlocked with Commitment Points (ledger 'unlock' 'color:<id>').
+export const COLORS = ['midnight', 'paper', 'ocean', 'sunset', 'forest', 'neon']
+export const FREE_COLORS = ['midnight', 'paper', 'ocean']
 export const SKINS = ['cards', 'classic', 'minimal']
-export const COLOR_LABELS = { midnight: 'Midnight', paper: 'Paper', ocean: 'Ocean' }
+export const COLOR_LABELS = { midnight: 'Midnight', paper: 'Paper', ocean: 'Ocean', sunset: 'Sunset', forest: 'Forest', neon: 'Neon' }
+export const COLOR_DESCS = {
+  midnight: 'Calm charcoal', paper: 'Warm light planner', ocean: 'Deep blue and aqua',
+  sunset: 'Warm coral and peach', forest: 'Deep green and moss', neon: 'Near-black, magenta and cyan',
+}
 export const SKIN_LABELS = { cards: 'Cards', classic: 'Classic grid', minimal: 'Minimal' }
 // <meta name="theme-color"> for each scheme: its page background.
-export const THEME_COLORS = { midnight: '#12161a', paper: '#f4f1ea', ocean: '#0a1a24' }
+export const THEME_COLORS = {
+  midnight: '#12161a', paper: '#f4f1ea', ocean: '#0a1a24', sunset: '#1f1416', forest: '#0f1a14', neon: '#0a0a10',
+}
 export const STORAGE_KEY = 'calendar.appearance'
-export const DEFAULT_APPEARANCE = Object.freeze({ color: 'midnight', skin: 'cards' })
+export const DEFAULT_APPEARANCE = Object.freeze({ color: 'midnight', skin: 'cards', celebrate: 'confetti' })
 
-// Any value in, a valid { color, skin } out (unknown parts fall back to the defaults).
+export const colorRef = (id) => `color:${id}`
+export const celebrateRef = (id) => `celebrate:${id}`
+
+// Any value in, a valid { color, skin, celebrate } out (unknown parts fall back to the defaults).
 export function normalizeAppearance(a) {
   const color = COLORS.includes(a?.color) ? a.color : DEFAULT_APPEARANCE.color
   const skin = SKINS.includes(a?.skin) ? a.skin : DEFAULT_APPEARANCE.skin
-  return { color, skin }
+  const celebrate = CELEBRATIONS.includes(a?.celebrate) ? a.celebrate : DEFAULT_APPEARANCE.celebrate
+  return { color, skin, celebrate }
 }
 
 export function loadAppearance(storage) {

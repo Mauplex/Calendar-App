@@ -15,6 +15,10 @@ const GEAR_SVG =
   'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/>' +
   '<path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
 
+const PRINT_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+  'aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>'
+
 function statusElement(text, fullLabel, onClick) {
   const el = document.createElement(onClick ? 'button' : 'span')
   el.className = 'status'
@@ -41,6 +45,7 @@ export function renderLayout(
   {
     mode, title, onPrev, onNext, onToday, onAddTodo, onAddEvent, onAddFocus, onPrint, onBack,
     status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance, onAddSchedule, onRoutines,
+    rankHtml = '', onProgress,
   },
 ) {
   const phone = mode === 'phone'
@@ -74,7 +79,7 @@ export function renderLayout(
     : ''
   // Routines (Morning / Night): an icon button beside the gear.
   const routinesBtn = onRoutines
-    ? `<button type="button" class="btn routines-btn" data-act="routines" aria-label="Routines" title="Morning and Night routines">${SUN_SVG}</button>`
+    ? `<button type="button" class="btn icon-btn routines-btn" data-act="routines" aria-label="Routines" title="Morning and Night routines">${SUN_SVG}</button>`
     : ''
   const ym = /^(.*\S)\s+(\d{4})$/.exec(title)
   const titleHtml = ym
@@ -83,12 +88,12 @@ export function renderLayout(
 
   // Phone: title and status on top, every button in a bottom bar (no Print).
   root.innerHTML = phone
-    ? `<div class="app phone"><header class="top">${back}${titleHtml}${statusHtml}${routinesBtn}${gear}${seg}</header>` +
+    ? `<div class="app phone"><header class="top"><div class="top-row">${back}${titleHtml}${rankHtml}${statusHtml}${routinesBtn}</div>${gear}${seg}</header>` +
       `<main class="content"></main><nav class="bottom${onAddSchedule ? ' one' : onPrev ? '' : ' two'}">${navButtons}</nav></div>`
     : `<div class="app ${mode}">` +
       `<header class="top"><span class="lhs">${seg}${back}${titleHtml}</span>` +
-      `<span class="bar">${statusHtml}${navButtons}${focusButton}` +
-      (onPrint ? `<button class="btn" data-act="print">Print month</button>` : '') +
+      `<span class="bar">${rankHtml}${statusHtml}${navButtons}${focusButton}` +
+      (onPrint ? `<button class="btn icon-btn" data-act="print" aria-label="Print month" title="Print month">${PRINT_SVG}</button>` : '') +
       `${routinesBtn}${gear}</span></header><main class="content"></main></div>`
 
   setStatus(root, status, onStatusClick, statusShort)
@@ -96,7 +101,7 @@ export function renderLayout(
   const actions = {
     prev: onPrev, next: onNext, today: onToday,
     todo: onAddTodo, event: onAddEvent, focus: onAddFocus, print: onPrint, back: onBack, appearance: onAppearance,
-    'sched-add': onAddSchedule, routines: onRoutines,
+    'sched-add': onAddSchedule, routines: onRoutines, progress: onProgress,
   }
   root.querySelector('.app').addEventListener('click', (e) => {
     const segBtn = e.target.closest('.top .seg [data-view]')

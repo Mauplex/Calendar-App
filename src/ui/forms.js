@@ -1,6 +1,8 @@
 import { escapeHtml } from './chip.js'
 import { FOCUS_TITLE, displayTitle } from '../model/recurrence.js'
-import { COLORS, SKINS, COLOR_LABELS, SKIN_LABELS, normalizeAppearance } from './appearance.js'
+import { COLORS, SKINS, COLOR_LABELS, SKIN_LABELS, normalizeAppearance, colorRef, celebrateRef } from './appearance.js'
+import { CELEBRATIONS, CELEBRATION_LABELS } from './celebrate.js'
+import { UNLOCK_PRICES } from '../model/shop.js'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -43,13 +45,14 @@ const toMinutes = (hhmm) => {
 const toHhmm = (min) =>
   `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
-export function confirmDialog(message, confirmLabel = 'OK') {
+// tone 'primary' for a purchase; the default is a danger (destructive) confirm.
+export function confirmDialog(message, confirmLabel = 'OK', tone = 'danger') {
   return new Promise((resolve) => {
     let result = false
     const { dlg, close } = openDialog(
       `<form method="dialog" class="sheet-form"><p class="sheet-msg">${escapeHtml(message)}</p>` +
       `<div class="sheet-actions"><button type="button" class="btn big" data-act="cancel">Cancel</button>` +
-      `<button type="button" class="btn big danger" data-act="ok">${escapeHtml(confirmLabel)}</button></div></form>`,
+      `<button type="button" class="btn big ${tone === 'primary' ? 'primary' : 'danger'}" data-act="ok">${escapeHtml(confirmLabel)}</button></div></form>`,
       { onClose: () => resolve(result), dismissOnOutsideTap: true },
     )
     dlg.querySelector('[data-act=cancel]').addEventListener('click', close)
@@ -76,31 +79,58 @@ export function openStatusMenu({ onSyncNow, onDisconnect }) {
   })
 }
 
-// Appearance sheet: Colors and Layout, each a three-way switch that applies at once.
-// onChange({ color, skin }) is called on every pick.
-export function openAppearanceSheet({ appearance, onChange }) {
+// Appearance sheet: Colors, Layout and Celebrations; picks apply at once.
+// onChange({ color, skin, celebrate }) is called on every pick. Locked colors and celebration
+// styles show a lock and their price; tapping one calls onUnlock({ kind, id, ref, price, label }),
+// which resolves true once bought (the pick then applies).
+export function openAppearanceSheet({ appearance, onChange, unlocked = new Set(), onUnlock }) {
   let current = normalizeAppearance(appearance)
-  const seg = (kind, label, ids, labels) =>
+  const owned = new Set(unlocked)
+  const lockOf = (kind, id) => {
+    const ref = kind === 'color' ? colorRef(id) : kind === 'celebrate' ? celebrateRef(id) : null
+    const price = ref ? UNLOCK_PRICES[ref] : undefined
+    return price && !owned.has(ref) ? { ref, price } : null
+  }
+  const btn = (kind, id, labels) => {
+    const lock = lockOf(kind, id)
+    return `<button type="button" class="ap-btn${lock ? ' locked' : ''}" data-${kind}="${id}" ` +
+      `aria-pressed="${current[kind] === id}"${kind === 'color' ? ` style="--sw:var(--sw-${id})"` : ''}>` +
+      (kind === 'color' ? `<span class="ap-sw" aria-hidden="true"></span>` : '') +
+      `<span class="ap-name">${escapeHtml(labels[id])}</span>` +
+      (lock ? `<small class="ap-lock">🔒 ${lock.price} CP</small>` : '') + `</button>`
+  }
+  const seg = (kind, label, ids, labels, cls = '') =>
     `<div class="ap-row"><span class="ap-label" id="ap-${kind}">${label}</span>` +
-    `<div class="ap-seg" role="group" aria-labelledby="ap-${kind}">` +
-    ids.map((id) => `<button type="button" class="ap-btn" data-${kind}="${id}" ` +
-      `aria-pressed="${current[kind] === id}">${escapeHtml(labels[id])}</button>`).join('') +
-    `</div></div>`
+    `<div class="ap-seg${cls}" role="group" aria-labelledby="ap-${kind}">` +
+    ids.map((id) => btn(kind, id, labels)).join('') + `</div></div>`
   const { dlg, close } = openDialog(
     `<form method="dialog" class="sheet-form"><h2>Appearance</h2>` +
-    seg('color', 'Colors', COLORS, COLOR_LABELS) + seg('skin', 'Layout', SKINS, SKIN_LABELS) +
+    seg('color', 'Colors', COLORS, COLOR_LABELS, ' colors') + seg('skin', 'Layout', SKINS, SKIN_LABELS) +
+    seg('celebrate', 'Celebrations', CELEBRATIONS, CELEBRATION_LABELS) +
     `<div class="sheet-actions"><button type="button" class="btn big primary" data-act="done">Done</button></div></form>`,
     { dismissOnOutsideTap: true },
   )
-  dlg.addEventListener('click', (e) => {
+  const pick = (b, kind) => {
+    current = { ...current, [kind]: b.dataset[kind] }
+    for (const other of dlg.querySelectorAll(`.ap-btn[data-${kind}]`)) {
+      other.setAttribute('aria-pressed', String(other === b))
+    }
+    onChange?.(current)
+  }
+  dlg.addEventListener('click', async (e) => {
     const b = e.target.closest('.ap-btn')
     if (b) {
-      const kind = b.dataset.color ? 'color' : 'skin'
-      current = { ...current, [kind]: b.dataset[kind] }
-      for (const other of dlg.querySelectorAll(`.ap-btn[data-${kind}]`)) {
-        other.setAttribute('aria-pressed', String(other === b))
+      const kind = ['color', 'skin', 'celebrate'].find((k) => b.dataset[k] !== undefined)
+      const id = b.dataset[kind]
+      const lock = lockOf(kind, id)
+      if (lock) {
+        const labels = kind === 'color' ? COLOR_LABELS : CELEBRATION_LABELS
+        if (!(await onUnlock?.({ kind, id, ref: lock.ref, price: lock.price, label: labels[id] }))) return
+        owned.add(lock.ref)
+        b.classList.remove('locked')
+        b.querySelector('.ap-lock')?.remove()
       }
-      onChange?.(current)
+      pick(b, kind)
       return
     }
     if (e.target.closest('[data-act="done"]')) close()

@@ -225,20 +225,21 @@ test('status menu: Sync now, and Disconnect Dropbox after a confirm', async () =
 })
 
 import { openAppearanceSheet } from '../../src/ui/forms.js'
-test('appearance sheet: two switches, picks apply at once, Done closes', () => {
+test('appearance sheet: three switches, picks apply at once, Done closes', () => {
   const picks = []
   openAppearanceSheet({ appearance: { color: 'midnight', skin: 'cards' }, onChange: (a) => picks.push(a) })
   const dlg = document.querySelector('dialog.sheet')
   expect(dlg.querySelector('h2').textContent).toBe('Appearance')
   const colors = [...dlg.querySelectorAll('[data-color]')]
   const skins = [...dlg.querySelectorAll('[data-skin]')]
-  expect(colors.map((b) => b.textContent)).toEqual(['Midnight', 'Paper', 'Ocean'])
+  expect(colors.map((b) => b.querySelector('.ap-name').textContent)).toEqual(['Midnight', 'Paper', 'Ocean', 'Sunset', 'Forest', 'Neon'])
   expect(skins.map((b) => b.textContent)).toEqual(['Cards', 'Classic grid', 'Minimal'])
-  expect(colors.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+  expect([...dlg.querySelectorAll('[data-celebrate] .ap-name')].map((b) => b.textContent)).toEqual(['Confetti', 'Sparks', 'Fireworks'])
+  expect(colors.slice(0, 3).map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
   colors[1].click()
   skins[2].click()
-  expect(picks).toEqual([{ color: 'paper', skin: 'cards' }, { color: 'paper', skin: 'minimal' }])
-  expect(colors.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
+  expect(picks).toEqual([{ color: 'paper', skin: 'cards', celebrate: 'confetti' }, { color: 'paper', skin: 'minimal', celebrate: 'confetti' }])
+  expect(colors.slice(0, 3).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
   expect(skins.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
   dlg.querySelector('[data-act="done"]').click()
   expect(document.querySelector('dialog.sheet')).toBeNull()
@@ -431,4 +432,27 @@ test('schedule edit of a routine: note, rule fields, from today on; delete confi
   expect(q('dialog:last-of-type').textContent).toContain('Remove Review notes from your schedule from today on?')
   click(buttonByText('Remove'))
   await vi.waitFor(() => expect(onDelete).toHaveBeenCalledWith('later'))
+})
+
+test('appearance sheet: locked looks show a lock and price; tapping one asks to unlock first', async () => {
+  const picks = []
+  const onUnlock = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  openAppearanceSheet({ appearance: { color: 'midnight', skin: 'cards' }, unlocked: new Set(['color:forest']), onChange: (a) => picks.push(a), onUnlock })
+  const sunset = q('[data-color=sunset]')
+  expect(sunset.querySelector('.ap-lock').textContent).toBe('🔒 500 CP')
+  expect(q('[data-color=forest] .ap-lock')).toBeNull()
+  expect(q('[data-celebrate=fireworks] .ap-lock').textContent).toBe('🔒 600 CP')
+  expect(q('[data-celebrate=confetti] .ap-lock')).toBeNull()
+  sunset.click()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(onUnlock).toHaveBeenCalledWith({ kind: 'color', id: 'sunset', ref: 'color:sunset', price: 500, label: 'Sunset' })
+  expect(picks).toEqual([])
+  sunset.click()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(picks).toEqual([{ color: 'sunset', skin: 'cards', celebrate: 'confetti' }])
+  expect(sunset.querySelector('.ap-lock')).toBeNull()
+  q('[data-color=forest]').click()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(onUnlock).toHaveBeenCalledTimes(2)
+  expect(picks.at(-1).color).toBe('forest')
 })

@@ -12,18 +12,22 @@ const memStorage = (init = {}) => {
   }
 }
 
-test('three color schemes and three skins', () => {
-  expect(COLORS).toEqual(['midnight', 'paper', 'ocean'])
+test('six color schemes (three to unlock), three skins, a celebration style', () => {
+  expect(COLORS).toEqual(['midnight', 'paper', 'ocean', 'sunset', 'forest', 'neon'])
   expect(SKINS).toEqual(['cards', 'classic', 'minimal'])
-  expect(DEFAULT_APPEARANCE).toEqual({ color: 'midnight', skin: 'cards' })
+  expect(DEFAULT_APPEARANCE).toEqual({ color: 'midnight', skin: 'cards', celebrate: 'confetti' })
   expect(STORAGE_KEY).toBe('calendar.appearance')
 })
 
 test('save then load round-trips', () => {
   const s = memStorage()
-  expect(saveAppearance(s, { color: 'paper', skin: 'minimal' })).toEqual({ color: 'paper', skin: 'minimal' })
-  expect(JSON.parse(s.data[STORAGE_KEY])).toEqual({ color: 'paper', skin: 'minimal' })
-  expect(loadAppearance(s)).toEqual({ color: 'paper', skin: 'minimal' })
+  const v = { color: 'neon', skin: 'minimal', celebrate: 'sparks' }
+  expect(saveAppearance(s, v)).toEqual(v)
+  expect(JSON.parse(s.data[STORAGE_KEY])).toEqual(v)
+  expect(loadAppearance(s)).toEqual(v)
+  // Older saved values (no celebrate) still load.
+  expect(loadAppearance(memStorage({ [STORAGE_KEY]: '{"color":"paper","skin":"minimal"}' })))
+    .toEqual({ color: 'paper', skin: 'minimal', celebrate: 'confetti' })
 })
 
 test('missing, broken or invalid values fall back to the defaults', () => {
@@ -31,10 +35,10 @@ test('missing, broken or invalid values fall back to the defaults', () => {
   expect(loadAppearance(null)).toEqual(DEFAULT_APPEARANCE)
   expect(loadAppearance(memStorage({ [STORAGE_KEY]: '{not json' }))).toEqual(DEFAULT_APPEARANCE)
   expect(loadAppearance(memStorage({ [STORAGE_KEY]: 'null' }))).toEqual(DEFAULT_APPEARANCE)
-  expect(loadAppearance(memStorage({ [STORAGE_KEY]: '{"color":"neon","skin":"classic"}' })))
-    .toEqual({ color: 'midnight', skin: 'classic' })
+  expect(loadAppearance(memStorage({ [STORAGE_KEY]: '{"color":"lava","skin":"classic","celebrate":"x"}' })))
+    .toEqual({ color: 'midnight', skin: 'classic', celebrate: 'confetti' })
   expect(loadAppearance(memStorage({ [STORAGE_KEY]: '{"color":"ocean","skin":42}' })))
-    .toEqual({ color: 'ocean', skin: 'cards' })
+    .toEqual({ color: 'ocean', skin: 'cards', celebrate: 'confetti' })
   expect(saveAppearance(memStorage(), { color: 'x' })).toEqual(DEFAULT_APPEARANCE)
 })
 
@@ -42,7 +46,7 @@ test('storage that throws is ignored', () => {
   const bad = { getItem() { throw new Error('denied') }, setItem() { throw new Error('full') } }
   expect(loadAppearance(bad)).toEqual(DEFAULT_APPEARANCE)
   expect(() => saveAppearance(bad, { color: 'paper', skin: 'cards' })).not.toThrow()
-  expect(saveAppearance(bad, { color: 'paper', skin: 'cards' })).toEqual({ color: 'paper', skin: 'cards' })
+  expect(saveAppearance(bad, { color: 'paper', skin: 'cards' })).toEqual({ color: 'paper', skin: 'cards', celebrate: 'confetti' })
 })
 
 test('apply sets data-color, data-skin and the theme color', () => {
@@ -55,7 +59,9 @@ test('apply sets data-color, data-skin and the theme color', () => {
   expect(document.documentElement.getAttribute('data-color')).toBe('paper')
   expect(document.documentElement.getAttribute('data-skin')).toBe('cards')
   expect(document.querySelector('meta[name="theme-color"]').content).toBe(THEME_COLORS.paper)
-  expect(THEME_COLORS).toEqual({ midnight: '#12161a', paper: '#f4f1ea', ocean: '#0a1a24' })
+  expect(Object.keys(THEME_COLORS)).toEqual(COLORS)
+  applyAppearance(document, { color: 'forest', skin: 'cards' })
+  expect(document.querySelector('meta[name="theme-color"]').content).toBe(THEME_COLORS.forest)
 })
 
 test('apply adds a theme-color meta when there is none', () => {
@@ -64,3 +70,4 @@ test('apply adds a theme-color meta when there is none', () => {
   expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1)
   expect(document.querySelector('meta[name="theme-color"]').content).toBe('#12161a')
 })
+
