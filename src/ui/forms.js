@@ -190,8 +190,12 @@ const formTitle = (editing, kind) =>
 // 'later' (this day and later). Repeat and Until apply to the series, so 'day' hides them.
 // The Event | Focus time choice is also the series', so 'day' hides it too.
 // preset gives a new event's starting values (FOCUS_PRESET for "+ Focus time").
-export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSave, onDelete }) {
-  const repeating = !!event && event.repeat.kind !== 'none'
+// schedule (the Schedule tab): edits apply from today on, so there is no scope to ask; the
+// series fields and the choice are always shown, a repeat is required, and saving or deleting
+// passes 'later' for an existing series.
+export function openEventForm({ event, occurrenceDate, defaultDay, preset, schedule = false, onSave, onDelete }) {
+  // A repeating event opened from a day asks which days the change is for.
+  const repeating = !schedule && !!event && event.repeat.kind !== 'none'
   const init = event ?? preset ?? null
   const repeat = init?.repeat ?? { kind: 'none', days: [] }
   let kind = init?.kind === 'focus' ? 'focus' : 'event'
@@ -201,6 +205,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
   const shownTitle = init ? displayTitle({ kind, title: init.title ?? '' }) : ''
   const toggles = DOW.map((d, i) =>
     `<button type="button" class="dow-toggle" data-dow="${i}" aria-pressed="${repeat.days?.includes(i) ? 'true' : 'false'}">${d}</button>`).join('')
+  const noteHtml = schedule && event ? `<p class="sched-note">Changes apply from today on.</p>` : ''
   const scopeHtml = repeating
     ? `<div class="scope" role="radiogroup" aria-label="Change">` +
       `<label class="check"><input type="radio" name="scope" value="day" checked> This day only</label>` +
@@ -212,7 +217,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
     `<form class="sheet-form" novalidate><h2>${formTitle(!!event, kind)}</h2>` +
     `<div class="kind-seg" role="group" aria-label="Kind"${repeating ? ' hidden' : ''}>` +
     kindBtn('event', 'Event') + kindBtn('focus', FOCUS_TITLE) + `</div>` +
-    scopeHtml +
+    scopeHtml + noteHtml +
     `<label>Title<input name="title" type="text" value="${escapeHtml(shownTitle)}" autocomplete="off"` +
     `${kind === 'focus' ? ` placeholder="${FOCUS_TITLE}"` : ''}></label>` +
     `<div class="err" data-error="title"></div>` +
@@ -222,6 +227,7 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
     `<div class="series"${repeating ? ' hidden' : ''}>` +
     `<label>Repeat<select name="repeat">` +
     [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['days', 'Chosen days']]
+      .filter(([v]) => !schedule || v !== 'none')
       .map(([v, l]) => `<option value="${v}"${repeat.kind === v ? ' selected' : ''}>${l}</option>`).join('') +
     `</select></label>` +
     `<div class="dow-row"${repeat.kind === 'days' ? '' : ' hidden'}>${toggles}</div>` +
@@ -246,7 +252,10 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
   const form = dlg.querySelector('form')
   const row = dlg.querySelector('.dow-row')
   const series = dlg.querySelector('.series')
-  const scope = () => (repeating ? form.querySelector('[name=scope]:checked').value : undefined)
+  const scope = () => {
+    if (schedule) return event ? 'later' : undefined
+    return repeating ? form.querySelector('[name=scope]:checked').value : undefined
+  }
   form.addEventListener('change', (e) => {
     if (e.target.name === 'scope') series.hidden = kindSeg.hidden = scope() === 'day'
   })
@@ -285,7 +294,13 @@ export function openEventForm({ event, occurrenceDate, defaultDay, preset, onSav
     if (!b) return
     if (b.dataset.act === 'cancel') close()
     else if (b.dataset.act === 'delete') {
-      if (repeating) {
+      if (schedule) {
+        const name = displayTitle({ kind, title: event.title })
+        if (await confirmDialog(`Remove ${name} from your schedule from today on?`, 'Remove')) {
+          close()
+          onDelete('later')
+        }
+      } else if (repeating) {
         close()
         scopeDialog('Delete this day only, or this day and all later days?', (picked) => onDelete(picked))
       } else if (await confirmDialog(kind === 'focus' ? 'Delete this Focus time?' : 'Delete this event?', 'Delete')) {

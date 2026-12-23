@@ -74,15 +74,15 @@ test('layout mode is phone on a narrow screen or a phone in landscape', () => {
   expect(layoutModeFrom(undefined)).toBe('pc')
 })
 
-test('view switch: Calendar | To-dos, pressed state follows the view, clicks call onView', () => {
+test('view switch: Calendar | To-dos | Schedule, pressed state follows the view, clicks call onView', () => {
   for (const mode of ['pc', 'phone']) {
     const root = document.createElement('div')
     const calls = []
     renderLayout(root, { mode, title: 'December 2026', view: 'day', onView: (v) => calls.push(v),
       onPrev() {}, onNext() {}, onToday() {}, onAddTodo() {}, onAddEvent() {} })
     const seg = [...root.querySelectorAll('.top .seg button')]
-    expect(seg.map((b) => b.textContent)).toEqual(['Calendar', 'To-dos'])
-    expect(seg.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+    expect(seg.map((b) => b.textContent)).toEqual(['Calendar', 'To-dos', 'Schedule'])
+    expect(seg.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
     seg[1].click()
     seg[0].click()
     expect(calls).toEqual(['todos', 'month'])
@@ -125,4 +125,32 @@ test('PC toolbar has + Focus time right after + Event; the phone bottom bar keep
   expect(calls).toEqual(['focus'])
   renderLayout(root, { mode: 'pc', title: 'T' })
   expect(root.querySelector('[data-act="focus"]')).toBeNull()
+})
+
+test('view switch: Calendar | To-dos | Schedule on PC and phone', () => {
+  for (const mode of ['pc', 'phone']) {
+    const root = document.createElement('div')
+    const views = []
+    renderLayout(root, { mode, title: 'Schedule', view: 'schedule', onView: (v) => views.push(v), onAddTodo() {}, onAddEvent() {} })
+    const btns = [...root.querySelectorAll('.top .seg [data-view]')]
+    expect(btns.map((b) => b.dataset.view)).toEqual(['month', 'todos', 'schedule'])
+    expect(btns.map((b) => b.textContent.trim())).toEqual(['Calendar', 'To-dos', 'Schedule'])
+    expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
+    btns[2].click()
+    btns[0].click()
+    expect(views).toEqual(['schedule', 'month'])
+  }
+})
+
+test('the schedule header has + Add in place of + To-do / + Event', () => {
+  for (const mode of ['pc', 'phone']) {
+    const root = document.createElement('div')
+    let added = 0
+    renderLayout(root, { mode, title: 'Schedule', view: 'schedule', onView() {}, onAddSchedule: () => added++ })
+    expect(root.querySelector('[data-act="todo"]')).toBeNull()
+    const add = root.querySelector('[data-act="sched-add"]')
+    expect(add.textContent).toBe('+ Add')
+    add.click()
+    expect(added).toBe(1)
+  }
 })

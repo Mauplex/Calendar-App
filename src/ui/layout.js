@@ -39,7 +39,7 @@ export function renderLayout(
   root,
   {
     mode, title, onPrev, onNext, onToday, onAddTodo, onAddEvent, onAddFocus, onPrint, onBack,
-    status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance,
+    status = '', statusShort, onStatusClick, view = 'month', onView, onAppearance, onAddSchedule,
   },
 ) {
   const phone = mode === 'phone'
@@ -49,20 +49,23 @@ export function renderLayout(
       `<button class="btn" data-act="today">Today</button>` +
       `<button class="btn" data-act="next" aria-label="Next">›</button>`
     : ''
-  const navButtons =
-    stepButtons +
-    `<button class="btn" data-act="todo">+ To-do</button>` +
-    `<button class="btn" data-act="event">+ Event</button>`
+  // The Schedule tab has one + Add (a repeating event or Focus time) in place of + To-do / + Event.
+  const navButtons = onAddSchedule
+    ? `<button class="btn primary" data-act="sched-add">+ Add</button>`
+    : stepButtons +
+      `<button class="btn" data-act="todo">+ To-do</button>` +
+      `<button class="btn" data-act="event">+ Event</button>`
   // + Focus time only fits the PC toolbar; the phone day view has its own button.
-  const focusButton = onAddFocus && !phone ? `<button class="btn" data-act="focus">+ Focus time</button>` : ''
+  const focusButton = onAddFocus && !phone && !onAddSchedule ? `<button class="btn" data-act="focus">+ Focus time</button>` : ''
   const back = onBack ? `<button class="btn" data-act="back">‹ Month</button>` : ''
   const statusHtml = '<span class="status"></span>'
-  // Calendar | To-dos switch. The day view counts as Calendar.
+  // Calendar | To-dos | Schedule switch. The day view counts as Calendar.
   const segBtn = (v, label, on) =>
     `<button type="button" class="seg-btn" data-view="${v}" aria-pressed="${on}">${label}</button>`
   const seg = onView
     ? `<span class="seg" role="group" aria-label="View">` +
-      segBtn('month', 'Calendar', view !== 'todos') + segBtn('todos', 'To-dos', view === 'todos') + `</span>`
+      segBtn('month', 'Calendar', view === 'month' || view === 'day') + segBtn('todos', 'To-dos', view === 'todos') +
+      segBtn('schedule', 'Schedule', view === 'schedule') + `</span>`
     : ''
   // Gear: opens the Appearance sheet (color scheme and skin).
   const gear = onAppearance
@@ -76,7 +79,7 @@ export function renderLayout(
   // Phone: title and status on top, every button in a bottom bar (no Print).
   root.innerHTML = phone
     ? `<div class="app phone"><header class="top">${back}${titleHtml}${statusHtml}${gear}${seg}</header>` +
-      `<main class="content"></main><nav class="bottom${onPrev ? '' : ' two'}">${navButtons}</nav></div>`
+      `<main class="content"></main><nav class="bottom${onAddSchedule ? ' one' : onPrev ? '' : ' two'}">${navButtons}</nav></div>`
     : `<div class="app ${mode}">` +
       `<header class="top"><span class="lhs">${seg}${back}${titleHtml}</span>` +
       `<span class="bar">${statusHtml}${navButtons}${focusButton}` +
@@ -88,6 +91,7 @@ export function renderLayout(
   const actions = {
     prev: onPrev, next: onNext, today: onToday,
     todo: onAddTodo, event: onAddEvent, focus: onAddFocus, print: onPrint, back: onBack, appearance: onAppearance,
+    'sched-add': onAddSchedule,
   }
   root.querySelector('.app').addEventListener('click', (e) => {
     const segBtn = e.target.closest('.top .seg [data-view]')

@@ -309,3 +309,40 @@ test('editing an old "To-do time" block shows Focus time; saving unchanged keeps
   submit()
   expect(onSave.mock.calls[0][0].title).toBe('To-do time')
 })
+
+// Schedule tab entry point: changes apply from today on.
+test('schedule edit: no scope radios, a note, series fields and kind shown; saves with scope later', () => {
+  const onSave = vi.fn()
+  openEventForm({ event: ev, occurrenceDate: '2026-12-23', defaultDay: '2026-12-23', schedule: true, onSave, onDelete() {} })
+  expect(q('.scope')).toBeNull()
+  expect(q('.sched-note').textContent).toBe('Changes apply from today on.')
+  expect(q('.series').hidden).toBe(false)
+  expect(q('.kind-seg').hidden).toBe(false)
+  expect([...document.querySelectorAll('[name=repeat] option')].map((o) => o.value)).not.toContain('none')
+  setVal('[name=start]', '10:00')
+  submit()
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ start: 600, repeat: { kind: 'daily', days: [] } }), 'later')
+})
+
+test('schedule delete asks "Remove ... from your schedule from today on?"', async () => {
+  const onDelete = vi.fn()
+  openEventForm({ event: ev, occurrenceDate: '2026-12-23', defaultDay: '2026-12-23', schedule: true, onSave() {}, onDelete })
+  click(buttonByText('Delete'))
+  await Promise.resolve()
+  expect(q('dialog .sheet-msg').textContent).toBe('Remove Work from your schedule from today on?')
+  click(buttonByText('Remove'))
+  await new Promise((r) => setTimeout(r))
+  expect(onDelete).toHaveBeenCalledWith('later')
+})
+
+test('schedule add: Event | Focus time choice, preset weekdays, no note', () => {
+  const onSave = vi.fn()
+  openEventForm({ defaultDay: '2026-12-23', schedule: true, preset: { kind: 'event', title: '', start: 540, end: 1020, repeat: { kind: 'weekdays', days: [] } }, onSave, onDelete() {} })
+  expect(q('.kind-seg').hidden).toBe(false)
+  expect(kindBtn('event').getAttribute('aria-pressed')).toBe('true')
+  expect(q('[name=repeat]').value).toBe('weekdays')
+  expect(q('.sched-note')).toBeNull()
+  setVal('[name=title]', 'Class')
+  submit()
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Class', repeat: { kind: 'weekdays', days: [] } }), undefined)
+})
