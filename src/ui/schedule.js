@@ -89,13 +89,15 @@ export function weekTemplate(doc, today) {
     }
     days.push(day)
   }
+  // Events first, then Focus time; each by time of day.
+  const isFocus = (e) => (e.kind === 'focus' ? 1 : 0)
   const series = [...shown].sort((a, b) =>
-    a.start - b.start || a.end - b.end || String(a.title).localeCompare(String(b.title)))
+    isFocus(a) - isFocus(b) || a.start - b.start || a.end - b.end || String(a.title).localeCompare(String(b.title)))
   return { days, series, totals }
 }
 
-// Side-by-side lanes for one day's blocks (sorted by start): blocks that overlap, directly or
-// through others, share the width. -> [{ lane, of }] in the same order.
+// Lanes for one day's blocks (sorted by start): blocks that overlap, directly or
+// through others, get different lanes (the view cascades them). -> [{ lane, of }] in order.
 export function lanes(blocks) {
   const out = []
   let cluster = []

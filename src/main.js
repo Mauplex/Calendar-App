@@ -1,10 +1,11 @@
 import { openLocalDb } from './storage/localDb.js'
 import { createStore, emptyDoc, effectivePlanned } from './model/store.js'
-import { formValuesFor, saveEventEdit, deleteEventEdit } from './model/eventEdits.js'
+import { formValuesFor, saveEventEdit, deleteEventEdit, saveFromToday, deleteFromToday } from './model/eventEdits.js'
+import { nextOccurrence } from './model/recurrence.js'
 import { openTodoForm, openEventForm, openStatusMenu, openAppearanceSheet, FOCUS_PRESET } from './ui/forms.js'
 import { loadAppearance, saveAppearance, applyAppearance } from './ui/appearance.js'
 import { showToast } from './ui/toast.js'
-import { todayKey, addDays, parseKey } from './lib/dates.js'
+import { todayKey, addDays, parseKey, weekday } from './lib/dates.js'
 import { renderLayout, setStatus, layoutModeFrom, PHONE_MEDIA_QUERIES } from './ui/layout.js'
 import { defaultNewItemDay } from './ui/defaults.js'
 import { createSyncEngine, STATUS_LABELS, SHORT_STATUS_LABELS } from './sync/syncEngine.js'
@@ -13,6 +14,7 @@ import { renderMonthPc } from './ui/monthPc.js'
 import { renderMonthPhone } from './ui/monthPhone.js'
 import { renderDayView } from './ui/dayView.js'
 import { renderTodoList } from './ui/todoList.js'
+import { renderSchedule } from './ui/scheduleView.js'
 import { isDragging, afterDrag } from './ui/drag.js'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
@@ -79,8 +81,9 @@ function openAppearance() {
   })
 }
 
-// App state. view is 'month', 'day' or 'todos'; dayKey is the day shown in the day view.
-const state = { view: 'month', year: 0, month0: 0, selectedDay: null, dayKey: null }
+// App state. view is 'month', 'day', 'todos' or 'schedule'; dayKey is the day shown in the day
+// view; schedDay is the weekday the phone Schedule shows (null: today's).
+const state = { view: 'month', year: 0, month0: 0, selectedDay: null, dayKey: null, schedDay: null }
 
 // selectedDay is the day highlighted in the phone month (defaults to today).
 const defaultDay = () => defaultNewItemDay({ ...state, mode: layoutMode(), today: todayKey() })
@@ -138,6 +141,74 @@ function editEventFlow(event, occurrenceDate) {
   })
 }
 
+// Schedule tab: a repeating series, edited from today on.
+const SCHEDULE_PRESET = Object.freeze({
+  kind: 'event', title: '', start: 540, end: 1020, repeat: Object.freeze({ kind: 'weekdays', days: [] }),
+})
+const seriesIsLive = (id) => !!store.getDoc().events[id] && !store.getDoc().events[id].deleted
+
+function addScheduleFlow() {
+  const today = todayKey()
+  openEventForm({
+    defaultDay: today,
+    preset: SCHEDULE_PRESET,
+    schedule: true,
+    onSave: (fields) => saveEventEdit(store, null, fields, undefined, todayKey(), Date.now()),
+    onDelete: () => {},
+  })
+}
+
+function editScheduleFlow(id) {
+  if (!seriesIsLive(id)) return
+  const series = store.getDoc().events[id]
+  const today = todayKey()
+  const day = nextOccurrence(series, today) ?? today
+  openEventForm({
+    event: series,
+    occurrenceDate: day,
+    defaultDay: day,
+    schedule: true,
+    onSave: (fields) => {
+      if (!saveFromToday(store, series, fields, todayKey(), Date.now())) showToast(EVENT_GONE)
+    },
+    onDelete: () => {
+      if (!deleteFromToday(store, series, todayKey(), Date.now())) showToast(EVENT_GONE)
+    },
+  })
+}
+
+function renderSchedulePage(today) {
+  const root = document.getElementById('root')
+  const mode = layoutMode()
+  const prev = root.querySelector('.sch')
+  const scrollTop = prev?.querySelector('.sch-wrap')?.scrollTop
+  const pageScroll = prev ? root.querySelector('.content').scrollTop : 0
+  const content = renderLayout(root, {
+    mode,
+    title: 'Schedule',
+    ...viewOptions(),
+    onAddSchedule: addScheduleFlow,
+    status: statusLabel(),
+    statusShort: statusShort(),
+    onStatusClick: statusClick(),
+  })
+  renderSchedule(content, {
+    store,
+    today,
+    mode,
+    weekday: state.schedDay ?? weekday(today),
+    ...(scrollTop === undefined ? {} : { scrollTop }),
+    onEdit: editScheduleFlow,
+    onRetime: (id, changes) => {
+      const series = store.getDoc().events[id]
+      if (!series || !saveFromToday(store, series, changes, todayKey(), Date.now())) showToast(EVENT_GONE)
+    },
+    onAdd: addScheduleFlow,
+    onSelectDay: (w) => { state.schedDay = w; render() },
+  })
+  content.scrollTop = pageScroll
+}
+
 function showMonth(year, month0) {
   const d = new Date(year, month0, 1)
   state.year = d.getFullYear()
@@ -170,12 +241,13 @@ function showMonthOf(key) {
   showMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1)
 }
 
-// Calendar | To-dos switch in the header.
+// Calendar | To-dos | Schedule switch in the header.
 // From the day view, Calendar goes back to that day's month.
 function setView(view) {
   if (view === state.view) return
   if (view === 'month' && state.view === 'day') { showMonthOf(state.dayKey); return }
   state.view = view
+  if (view === 'schedule') state.schedDay = null
   resetMonthScroll = true
   render()
 }
@@ -268,6 +340,10 @@ function render() {
   }
   if (state.view === 'todos') {
     renderTodos(today)
+    return
+  }
+  if (state.view === 'schedule') {
+    renderSchedulePage(today)
     return
   }
   const mode = layoutMode()
