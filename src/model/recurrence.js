@@ -1,5 +1,6 @@
 import { weekday, addDays } from '../lib/dates.js'
 
+// kind is not here: it belongs to the series.
 const OVERRIDE_FIELDS = ['title', 'start', 'end']
 
 export function occursOn(event, dayKey) {
@@ -30,6 +31,9 @@ export function occurrencesOn(doc, dayKey) {
       start: active?.start ?? event.start,
       end: active?.end ?? event.end,
       isException: !!active,
+      // 'focus' is a To-do time block; anything else (or no kind, in older data) is an event.
+      // The kind belongs to the series: a day change cannot alter it.
+      kind: event.kind === 'focus' ? 'focus' : 'event',
     })
   }
   return out.sort((a, b) => a.start - b.start || a.end - b.end)

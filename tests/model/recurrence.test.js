@@ -38,3 +38,22 @@ test('edit one day with nothing different tombstones the day change', () => {
   expect(x).toMatchObject({ id: 'w@2026-12-24', deleted: true, updatedAt: 2 })
   expect(occurrencesOn(doc([work], { [x.id]: x }), '2026-12-24')[0]).toMatchObject({ start: 540, isException: false })
 })
+
+test('occurrences carry the series kind; old events without kind are ordinary events', () => {
+  const focus = { ...work, id: 'f', title: 'To-do time', start: 1080, end: 1200, kind: 'focus' }
+  const x = editThisDay(focus, '2026-12-24', { start: 1110 }, 2)
+  const d = doc([work, focus], { [x.id]: x })
+  const [w, f] = occurrencesOn(d, '2026-12-24')
+  expect(w.kind).toBe('event')
+  expect(f).toMatchObject({ kind: 'focus', start: 1110, isException: true })
+  expect(occurrencesOn(d, '2026-12-23')[1].kind).toBe('focus')
+})
+
+test('a day change cannot change the kind; this day and later can', () => {
+  const x = editThisDay(work, '2026-12-24', { kind: 'focus' }, 2)
+  expect(x.deleted).toBe(true)
+  const r = editThisAndLater(doc([work]), work, '2027-01-10', { kind: 'focus' }, 3)
+  const d = doc([r.oldEvent, r.newEvent])
+  expect(occurrencesOn(d, '2027-01-09')[0].kind).toBe('event')
+  expect(occurrencesOn(d, '2027-01-10')[0].kind).toBe('focus')
+})
