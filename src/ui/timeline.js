@@ -1,5 +1,7 @@
 // Pure geometry and summary maths for the day timeline.
 
+import { daysBetween, formatDuration } from '../lib/dates.js'
+
 export const HOUR_PX = 44
 export const DAY_MINUTES = 1440
 
@@ -23,23 +25,71 @@ export function overlaps(blocks) {
   return hit
 }
 
-// occurrences: {start, end}; todos: {hours, start: number|null} (start already effective).
+const overlapsSpan = (a, b) => a.start < b.end && b.start < a.end
+
+// Minutes of a To-do time block left after the placed to-dos that overlap it (each counted in
+// full, so one running past the end makes the block go "over"). Negative means over.
+// placed: [{start, end}].
+export function focusCapacity(block, placed) {
+  let used = 0
+  for (const p of placed) if (overlapsSpan(block, p)) used += p.end - p.start
+  return block.end - block.start - used
+}
+
+export function capacityText(freeMinutes) {
+  if (freeMinutes === 0) return 'Full'
+  return freeMinutes > 0 ? `${formatDuration(freeMinutes / 60)} free` : `${formatDuration(-freeMinutes / 60)} over`
+}
+
+// Places unplaced to-dos into a block's free time: most urgent due first, then shortest first.
+// Each goes at the earliest 15-minute boundary where it fits entirely inside the block without
+// touching anything in placed ([{start, end}]: placed to-dos, and any other busy time).
+// Done to-dos are skipped. -> [{id, start}], in placing order.
+export function fillFocusBlock(block, placed, unplaced, today) {
+  const busy = placed.map((p) => ({ start: p.start, end: p.end }))
+  const order = unplaced.filter((t) => !t.done).sort((a, b) =>
+    daysBetween(today, a.due) - daysBetween(today, b.due) || a.hours - b.hours || a.name.localeCompare(b.name))
+  const first = Math.ceil(block.start / 15) * 15
+  const out = []
+  for (const t of order) {
+    const minutes = Math.round(t.hours * 60)
+    for (let start = first; start + minutes <= block.end; start += 15) {
+      const span = { start, end: start + minutes }
+      if (busy.some((b) => overlapsSpan(span, b))) continue
+      busy.push(span)
+      out.push({ id: t.id, start })
+      break
+    }
+  }
+  return out
+}
+
+// occurrences: {start, end, kind}; todos: {hours, start: number|null} (start already effective).
+// To-do time ('focus') is summed apart from events, with the free time left in it. Both count
+// as planned time for "free after".
 export function daySummary(occurrences, todos) {
   let eventHours = 0
+  let focusHours = 0
+  let focusFreeHours = 0
   let todoHours = 0
   let placedHours = 0
   let latest = null
   const end = (m) => { latest = latest === null ? m : Math.max(latest, m) }
+  const placed = todos.filter((t) => t.start !== null && t.start !== undefined)
+    .map((t) => ({ start: t.start, end: t.start + t.hours * 60 }))
   for (const o of occurrences) {
-    eventHours += (o.end - o.start) / 60
+    if (o.kind === 'focus') {
+      focusHours += (o.end - o.start) / 60
+      focusFreeHours += Math.max(0, focusCapacity(o, placed)) / 60
+    } else {
+      eventHours += (o.end - o.start) / 60
+    }
     end(o.end)
   }
-  for (const t of todos) {
-    todoHours += t.hours
-    if (t.start !== null && t.start !== undefined) {
-      placedHours += t.hours
-      end(t.start + t.hours * 60)
-    }
+  for (const t of todos) todoHours += t.hours
+  for (const p of placed) {
+    placedHours += (p.end - p.start) / 60
+    end(p.end)
   }
-  return { eventHours, todoHours, placedHours, freeAfter: latest === null ? null : Math.min(latest, DAY_MINUTES) }
+  return { eventHours, focusHours, focusFreeHours, todoHours, placedHours, freeAfter: latest === null ? null : Math.min(latest, DAY_MINUTES) }
 }
