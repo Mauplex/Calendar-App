@@ -138,3 +138,62 @@ test('with only routines, the week list still shows', () => {
   expect(root.querySelector('.sch-empty')).toBeNull()
   expect(root.querySelector('.sch-row.rt').textContent).toContain('Practice drills')
 })
+
+describe('routines in the grid', () => {
+  const daily = { kind: 'daily', days: [] }
+  function withRoutines() {
+    const { s } = seed()
+    const notes = s.addRoutine({ name: 'Review notes', hours: 0.5, repeat: daily, from: '2026-12-01', auto: true })
+    const drills = s.addRoutine({ name: 'Practice drills', hours: 0.75, repeat: wk, from: '2026-12-01', auto: true })
+    const laundry = s.addRoutine({ name: 'Laundry', hours: 1, repeat: { kind: 'days', days: [0] }, from: '2026-12-01', auto: false })
+    const read = s.addRoutine({ name: 'Read', hours: 1.5, repeat: daily, from: '2026-12-01', auto: true })
+    return { s, notes, drills, laundry, read }
+  }
+
+  test('PC: auto routines sit inset in Focus time where the day view would place them; the cap counts them', () => {
+    const { s, notes, drills } = withRoutines()
+    const { root } = render('pc', {}, s)
+    const wed = root.querySelectorAll('.sch-col')[3]
+    const blocks = [...wed.querySelectorAll('.blk.td.sch-rt')]
+    expect(blocks.map((b) => b.dataset.rid)).toEqual([notes.id, drills.id])
+    expect(blocks[0].style.top).toBe(`${18 * 44}px`)
+    expect(blocks[1].style.top).toBe(`${(18.5 * 44)}px`)
+    expect(blocks.every((b) => b.classList.contains('inset') && b.classList.contains('short'))).toBe(true)
+    expect(blocks[0].textContent).toBe('↻Review notes30m')
+    expect(blocks[0].querySelector('.pill, .chk')).toBeNull()
+    expect(wed.querySelector('.sb.fo .fo-cap').textContent).toBe('45m free')
+    // Saturday's 10–12 Focus time takes Review notes, then Read (1h 30m) fits after it.
+    const sat = root.querySelectorAll('.sch-col')[6]
+    expect(sat.querySelectorAll('.sch-rt')).toHaveLength(2)
+    expect(sat.querySelector('.fo-cap').textContent).toBe('Full')
+  })
+
+  test('PC: manual, overflowing and no-Focus routines are chips under the weekday header', () => {
+    const { s } = withRoutines()
+    const { root } = render('pc', {}, s)
+    const heads = root.querySelectorAll('.sch-dh')
+    expect(heads).toHaveLength(7)
+    const chipText = (w) => [...heads[w].querySelectorAll('.sch-rchip')].map((c) => c.textContent)
+    expect(chipText(3)).toEqual(['↻Read · 1h 30mno room'])
+    expect(chipText(0)).toEqual(['↻Laundry · 1h', '↻Read · 1h 30mno Focus time', '↻Review notes · 30mno Focus time'])
+  })
+
+  test('a click on a routine block or chip opens the routine editor; routine blocks do not drag', () => {
+    const { s, notes, read } = withRoutines()
+    const calls = []
+    const { root, calls: c } = render('pc', { onEditRoutine: (id) => calls.push(id) }, s)
+    root.querySelectorAll('.sch-col')[3].querySelector('.sch-rt').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    root.querySelectorAll('.sch-dh')[3].querySelector('.sch-rchip').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(calls).toEqual([notes.id, read.id])
+    expect(c.edit).toEqual([])
+  })
+
+  test('phone: chips above the one day column', () => {
+    const { s } = withRoutines()
+    const { root } = render('phone', { weekday: 0 }, s)
+    const chips = root.querySelector('.sch-chips-day')
+    expect(chips.nextElementSibling.classList.contains('sch-wrap')).toBe(true)
+    expect(chips.querySelectorAll('.sch-rchip')).toHaveLength(3)
+    expect(root.querySelector('.sch-col').querySelectorAll('.sch-rt')).toHaveLength(0)
+  })
+})

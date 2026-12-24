@@ -651,6 +651,46 @@ button.status { font-family: inherit; font-size: 12px; padding: 6px 10px; border
 :root[data-color=paper] .blk.sb.fo b { color: color-mix(in srgb, var(--focus) 80%, #000); }
 .blk.sb.dragging { z-index: 6; box-shadow: 0 8px 22px var(--shadow); cursor: grabbing; }
 
+/* Routines in the typical week. Auto ones sit inset in Focus time (its label and capacity
+   stacked on the right); the rest are chips under the weekday header. Not draggable here. */
+.sch-tl { --fo-col: 48px; }
+.blk.sb.fo .fo-head { top: 5px; right: 7px; }
+.blk.sb.fo .fo-title { font-size: 12px; overflow-wrap: anywhere; }
+.blk.sb.fo .fo-sep { display: none; }
+.blk.sb.fo .fo-when { display: block; color: var(--mute); font-weight: 400; font-size: 11px; font-variant-numeric: tabular-nums; }
+.blk.sb.fo .fo-cap { font-size: 11px; margin-top: 1px; white-space: nowrap; }
+.sch.pc .blk.sb.fo.holds .fo-title b { display: none; }
+.blk.sb.fo.short .fo-head { flex-direction: row; gap: 6px; top: 2px; }
+.blk.sb.fo.short .fo-when { display: none; }
+.sch .blk.td.sch-rt { left: 5px; right: calc(var(--fo-col) + 14px); padding: 0 6px; cursor: pointer; z-index: 3;
+  display: flex; align-items: center; }
+.sch .blk.td.sch-rt .chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 0;
+  background: none; border: 0; border-radius: 0; transform: none; font-size: 12px; }
+.sch .blk.td.sch-rt .chip b { order: 1; flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sch .blk.td.sch-rt .chip .hrs { order: 2; flex: none; color: var(--mute); font-variant-numeric: tabular-nums; }
+.sch .blk.td.sch-rt .rep { margin-right: 3px; }
+/* Narrow PC columns: the name wins; the length goes under it, or (30 minutes or less) is left to
+   the block's height and tooltip. */
+.sch .blk.td.sch-rt { container-type: inline-size; }
+@container (max-width: 150px) {
+  .sch .blk.td.sch-rt.tiny .chip .hrs { display: none; }
+  .sch .blk.td.sch-rt:not(.tiny) .chip { flex-direction: column; align-items: stretch; gap: 0; line-height: 1.2; }
+  .sch .blk.td.sch-rt:not(.tiny) .chip .hrs { font-size: 10.5px; }
+}
+.sch .blk.td.sch-rt:not(.short) { align-items: flex-start; padding-top: 5px; }
+.sch .blk.td.sch-rt:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.sch-dh { min-width: 0; }
+.sch-chips { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.sch-rchip { display: block; width: 100%; box-sizing: border-box; padding: 4px 8px; border-radius: 8px; text-align: left;
+  font: 500 11.5px Inter, system-ui, sans-serif; line-height: 1.3; color: var(--ink); cursor: pointer;
+  background: var(--chip); border: 1px solid var(--chip-edge); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sch-rchip .rep { margin-right: 3px; }
+.sch-rchip .sch-rdur { color: var(--mute); font-variant-numeric: tabular-nums; }
+.sch-rchip.unfit { border-style: dashed; border-color: var(--tray-dash); }
+.sch-rnote { display: block; font-size: 10.5px; font-style: italic; color: var(--mute); font-weight: 400; }
+.sch-rchip:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+@media (hover: hover) { .sch-rchip:hover { border-color: var(--acc); } }
+
 .sch-week { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--frame-line); }
 .sch.pc .sch-week { max-height: 42%; overflow-y: auto; }
 .sch-week h3 { margin: 0 0 10px; font: 600 15px 'Space Grotesk', Inter, sans-serif; color: var(--mute); letter-spacing: 0.01em; }
