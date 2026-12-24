@@ -118,3 +118,62 @@ test('routines in the week: ones with days to come, by name; weekly minutes by r
   expect(routineWeeklyMinutes(doc.routines.a)).toBe(210)
   expect(routineWeeklyMinutes(doc.routines.b)).toBe(225)
 })
+
+import { routinesForWeekday } from '../../src/ui/schedule.js'
+import { autoPlaceRoutines } from '../../src/ui/timeline.js'
+describe('routinesForWeekday', () => {
+  const r = (id, name, extra) => ({ id, name, hours: 0.5, repeat: { kind: 'daily', days: [] }, from: '2026-12-01', until: null, auto: true, updatedAt: 1, ...extra })
+  const docOf = (...rs) => ({ version: 1, todos: {}, events: {}, routines: Object.fromEntries(rs.map((x) => [x.id, x])) })
+  const focus = { start: 1080, end: 1200, kind: 'focus' } // 6–8 PM
+  const work = { start: 540, end: 1020, kind: 'event' }
+  const names = (list) => list.map((p) => p.routine.name)
+
+  test('only routines whose rule has a next date on that weekday; deleted, ended and not-yet-started handled', () => {
+    const d = docOf(
+      r('a', 'Daily'),
+      r('b', 'Weekdays', { repeat: { kind: 'weekdays', days: [] } }),
+      r('c', 'Sun', { repeat: { kind: 'days', days: [0] }, auto: false }),
+      r('g', 'Gone', { deleted: true }),
+      r('e', 'Ended', { until: '2026-12-22' }),
+      r('m', 'Mon until Sun', { repeat: { kind: 'days', days: [1] }, until: '2026-12-27' }), // next Monday is the 28th
+      r('f', 'From Jan', { from: '2027-01-04' }),
+    )
+    const sun = routinesForWeekday(d, 0, TODAY, [])
+    expect(names([...sun.placed, ...sun.unplaced]).sort()).toEqual(['Daily', 'From Jan', 'Sun'])
+    const mon = routinesForWeekday(d, 1, TODAY, [])
+    expect(names([...mon.placed, ...mon.unplaced]).sort()).toEqual(['Daily', 'From Jan', 'Weekdays'])
+    expect(routinesForWeekday({ version: 1, todos: {}, events: {} }, 3, TODAY, [focus])).toEqual({ placed: [], unplaced: [] })
+  })
+
+  test('a routine split "from a day on" shows once per weekday: the part on the earliest next date', () => {
+    const d = docOf(
+      r('old', 'Read', { until: '2026-12-25' }), // through Friday
+      r('new', 'Read', { from: '2026-12-26', hours: 1 }),
+    )
+    expect(routinesForWeekday(d, 4, TODAY, []).unplaced.map((u) => u.routine.id)).toEqual(['old']) // Thu 24th
+    expect(routinesForWeekday(d, 1, TODAY, []).unplaced.map((u) => u.routine.id)).toEqual(['new']) // Mon 28th
+  })
+
+  test('auto routines go in Focus time exactly as the day view places them; overflow and manual ones are unplaced', () => {
+    const d = docOf(
+      r('n', 'Review notes', { hours: 0.5, updatedAt: 1 }),
+      r('p', 'Practice drills', { hours: 0.75, repeat: { kind: 'weekdays', days: [] }, updatedAt: 2 }),
+      r('l', 'Laundry', { hours: 1, auto: false, updatedAt: 3 }),
+      r('rd', 'Read', { hours: 1.5, updatedAt: 4 }),
+    )
+    const occ = [work, focus]
+    const out = routinesForWeekday(d, 3, TODAY, occ)
+    const expected = autoPlaceRoutines(occ, [], [
+      { id: 'n', hours: 0.5, order: 1 }, { id: 'p', hours: 0.75, order: 2 }, { id: 'rd', hours: 1.5, order: 4 }])
+    expect(out.placed.map((p) => [p.routine.id, p.start])).toEqual([...expected].sort((a, b) => a[1] - b[1]))
+    expect(out.placed.map((p) => [p.routine.id, p.start])).toEqual([['n', 1080], ['p', 1110]])
+    expect(out.unplaced.map((u) => [u.routine.id, u.reason])).toEqual([['l', 'manual'], ['rd', 'no-room']])
+  })
+
+  test('with no Focus time that weekday, auto routines are unplaced as no-focus', () => {
+    const d = docOf(r('n', 'Review notes'), r('l', 'Laundry', { auto: false }))
+    const out = routinesForWeekday(d, 0, TODAY, [work])
+    expect(out.placed).toEqual([])
+    expect(out.unplaced.map((u) => [u.routine.id, u.reason])).toEqual([['l', 'manual'], ['n', 'no-focus']])
+  })
+})

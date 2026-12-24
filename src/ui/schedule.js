@@ -3,6 +3,7 @@
 
 import { addDays, weekday } from '../lib/dates.js'
 import { displayTitle, nextOccurrence } from '../model/recurrence.js'
+import { autoPlaceRoutines } from './timeline.js'
 
 export { nextOccurrence }
 
@@ -131,4 +132,34 @@ export function scheduleRoutines(doc, today) {
   return Object.values(doc.routines || {})
     .filter((r) => !r.deleted && nextOccurrence(r, today) !== null)
     .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)
+
+// The routines on weekday w of the typical week, and where they land. Each counts on the next
+// date of w it covers (as weekTemplate does for series); a routine split "from a day on" shows
+// only the part(s) on the earliest such date. Auto routines are placed in w's Focus time the way
+// the day view places them (templateOccurrences: [{start, end, kind}], no other to-dos).
+// -> { placed: [{routine, start}] by start, unplaced: [{routine, reason}] by name },
+//    reason: 'manual' (not auto), 'no-room' (Focus time is full), 'no-focus' (none that day).
+export function routinesForWeekday(doc, w, today, templateOccurrences) {
+  const groups = new Map()
+  for (const routine of Object.values(doc.routines || {})) {
+    if (routine.deleted) continue
+    const date = nextOnWeekday(routine, w, today)
+    if (!date) continue
+    const g = groups.get(routine.name)
+    if (!g || date < g.date) groups.set(routine.name, { date, list: [routine] })
+    else if (date === g.date) g.list.push(routine)
+  }
+  const routines = [...groups.values()].flatMap((g) => g.list)
+  const autos = routines.filter((r) => r.auto)
+  const starts = autoPlaceRoutines(templateOccurrences, [],
+    autos.map((r) => ({ id: r.id, hours: r.hours, order: r.updatedAt })))
+  const hasFocus = templateOccurrences.some((o) => o.kind === 'focus')
+  const placed = autos.filter((r) => starts.has(r.id)).map((routine) => ({ routine, start: starts.get(routine.id) }))
+    .sort((a, b) => a.start - b.start)
+  const unplaced = routines.filter((r) => !starts.has(r.id)).sort(byName)
+    .map((routine) => ({ routine, reason: !routine.auto ? 'manual' : hasFocus ? 'no-room' : 'no-focus' }))
+  return { placed, unplaced }
 }
